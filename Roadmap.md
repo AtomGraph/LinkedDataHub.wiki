@@ -14,6 +14,7 @@ Here are the features we're planning for LinkedDataHub, in a decreasing priority
 
     It could possibly be reused for CSV mapping queries
 
+- [ ]  Date/time picker widget
 - [ ]  New HTML+RDFa editor that allows:
     - [ ]  Semantic annotations (e.g. selecting text, choosing property from typeahead and entering a value to create a triple)
     - [ ]  Embedding objects, similar to notebooks
