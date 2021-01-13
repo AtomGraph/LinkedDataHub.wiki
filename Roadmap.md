@@ -27,6 +27,7 @@ Here are the features we're planning for LinkedDataHub, in a decreasing priority
 - [ ]  Notifications when
     - [ ]  A request for access is received
 - [ ]  Decentralized use cases
+    - [ ]  Saving a local copy of a remote document 
     - [ ]  Editing documents in a remote LDH app
 - [ ]  Document versioning
     - [ ]  See a list of revisions
