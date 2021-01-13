@@ -1,9 +1,9 @@
 Here are the features we're planning for LinkedDataHub, in a decreasing priority order. Feedback is welcome.
-- [ ]  Container sorting
+- [x]  Container sorting
 
     Should allow to select sort property from dropdown
     
-- [ ]  OAuth login (with GitHub/Twitter/Google etc.)
+- [x]  OAuth login (with GitHub/Twitter/Google etc.)
 - [ ]  Better SEO
     - [ ]  JSON-LD with [schema.org](http://schema.org) metadata embedded in HTML (requires some kind of mapping if data is not using schema.org)
 - [ ]  Ontology import that generates constructors for classes
