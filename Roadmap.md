@@ -4,7 +4,7 @@ Here are the features we're planning for LinkedDataHub, in a decreasing priority
 
 - [ ]  Full-text search
     
-    Instead of the SPARQL `regex()` based implementation, search and autocomplete widgets should be able to use triplestore's full-text search API, if such is provided
+    Instead of the SPARQL `regex()` based implementation, search and autocomplete widgets should be able to use triplestore's full-text search API, if such [is provided](Full-text-search-support-in-triplestores)
 
   
 - [ ]  Better SEO
