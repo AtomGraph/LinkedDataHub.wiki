@@ -5,3 +5,4 @@
 * [Apache Jena](https://jena.apache.org/documentation/query/text-query.html)
 * [Blazegraph](https://github.com/blazegraph/database/wiki/FullTextSearch)
 * [RDFox](https://medium.com/oxford-semantic-technologies/what-is-new-in-rdfox-version-4-df35e2fd1589)
+* [Halyard](https://merck.github.io/Halyard/usage.html#cooperation-with-elasticsearch)
