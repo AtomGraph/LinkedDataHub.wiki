@@ -1,11 +1,16 @@
 Here are the features we're planning for LinkedDataHub, in a decreasing priority order. Feedback is welcome.
-- [x]  Container sorting
+- [ ]  OpenID Connect-based login (with GitHub/Twitter/Google etc.)
+    - [ ]  API-level support with [refresh tokens](https://auth0.com/docs/tokens/refresh-tokens)
 
-    Should allow to select sort property from dropdown
+- [ ]  Full-text search
     
-- [x]  OAuth login (with GitHub/Twitter/Google etc.)
+    Instead of the SPARQL `regex()` based implementation, search and autocomplete widgets should be able to use triplestore's full-text search API, if such is provided
+
+  
 - [ ]  Better SEO
-    - [ ]  JSON-LD with [schema.org](http://schema.org) metadata embedded in HTML (requires some kind of mapping if data is not using schema.org)
+    
+    JSON-LD with [schema.org](http://schema.org) metadata embedded in HTML (requires some kind of mapping if data is not using schema.org)
+
 - [ ]  Ontology import that generates constructors for classes
 
     Currently exists in experimental form
@@ -22,10 +27,10 @@ Here are the features we're planning for LinkedDataHub, in a decreasing priority
         - [ ]  Files
         - [ ]  Charts
         - [ ]  SPARQL queries/results
+        - [ ]  HTML content
 - [ ]  Improved graph layout
+    - [ ]  Selecting/moving nodes
     - [ ]  Editing RDF in graph mode
-- [ ]  Notifications when
-    - [ ]  A request for access is received
 - [ ]  Decentralized use cases
     - [ ]  Saving a local copy of a remote document 
     - [ ]  Editing documents in a remote LDH app
@@ -33,5 +38,5 @@ Here are the features we're planning for LinkedDataHub, in a decreasing priority
     - [ ]  See a list of revisions
     - [ ]  See changes between revisions
 - [ ]  Comments on documents? Social media style
-- [ ]  New design theme
+- [ ]  New design theme (for example using [Material design](https://material.io/))
 - [ ]  Mobile client app
