@@ -3,6 +3,7 @@
 * [GraphDB](https://graphdb.ontotext.com/documentation/free/full-text-search.html)
 * [Amazon Neptune](https://docs.aws.amazon.com/neptune/latest/userguide/full-text-search.html)
 * [Apache Jena](https://jena.apache.org/documentation/query/text-query.html)
+* [RDF4J](https://rdf4j.org/documentation/programming/lucene/)
 * [Blazegraph](https://github.com/blazegraph/database/wiki/FullTextSearch)
 * [RDFox](https://medium.com/oxford-semantic-technologies/what-is-new-in-rdfox-version-4-df35e2fd1589)
 * [Halyard](https://merck.github.io/Halyard/usage.html#cooperation-with-elasticsearch)
