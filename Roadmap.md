@@ -6,6 +6,9 @@ Here are the features we're planning for LinkedDataHub, in a decreasing priority
     
     Instead of the SPARQL `regex()` based implementation, search and autocomplete widgets should be able to use triplestore's full-text search API, if such [is provided](Full-text-search-support-in-triplestores)
 
+- [ ]  Support for [SHACL](https://www.w3.org/TR/shacl/) constraints in addition to [SPIN](https://spinrdf.org/spin.html#spin-constraints)
+
+    This will require adding a new validating request filter
   
 - [ ]  Better SEO
     
