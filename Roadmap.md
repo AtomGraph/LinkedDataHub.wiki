@@ -2,6 +2,10 @@ Here are the features we're planning for LinkedDataHub, in a decreasing priority
 - [ ]  OpenID Connect-based login (with GitHub/Twitter/Google etc.)
     - [ ]  API-level support with [refresh tokens](https://auth0.com/docs/tokens/refresh-tokens)
 
+- [ ]  Decentralized use cases
+    - [ ]  Saving a local copy of a remote document 
+    - [ ]  Editing documents in a remote LDH app
+
 - [ ]  Full-text search
     
     Instead of the SPARQL `regex()` based implementation, search and autocomplete widgets should be able to use triplestore's full-text search API, if such [is provided](Full-text-search-support-in-triplestores)
@@ -34,9 +38,6 @@ Here are the features we're planning for LinkedDataHub, in a decreasing priority
 - [ ]  Improved graph layout
     - [ ]  Selecting/moving nodes
     - [ ]  Editing RDF in graph mode
-- [ ]  Decentralized use cases
-    - [ ]  Saving a local copy of a remote document 
-    - [ ]  Editing documents in a remote LDH app
 - [ ]  Document versioning
     - [ ]  See a list of revisions
     - [ ]  See changes between revisions
