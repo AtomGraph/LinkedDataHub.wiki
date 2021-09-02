@@ -6,6 +6,8 @@ Here are the features we're planning for LinkedDataHub, in a decreasing priority
     - [ ]  Saving a local copy of a remote document 
     - [ ]  Editing documents in a remote LDH app
 
+- [ ]  Multi-language UI
+
 - [ ]  Full-text search
     
     Instead of the SPARQL `regex()` based implementation, search and autocomplete widgets should be able to use triplestore's full-text search API, if such [is provided](Full-text-search-support-in-triplestores)
