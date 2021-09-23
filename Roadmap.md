@@ -42,6 +42,9 @@ Here are the features we're planning for LinkedDataHub, in a decreasing priority
 - [ ]  Improved graph layout
     - [ ]  Selecting/moving nodes
     - [ ]  Editing RDF in graph mode
+- [ ]  Graceful degradation
+    
+    Make sure the UI is still functional with JavaScript disabled
 - [ ]  Document versioning
     - [ ]  See a list of revisions
     - [ ]  See changes between revisions
