@@ -51,3 +51,4 @@ Here are the features we're planning for LinkedDataHub, in a decreasing priority
 - [ ]  Comments on documents? Social media style
 - [ ]  New design theme (for example using [Material design](https://material.io/))
 - [ ]  Mobile client app
+- [ ]  Refactor the stylesheets using [XSLT 3.0 packages](https://www.w3.org/TR/xslt-30/#packages)
