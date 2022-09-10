@@ -1,12 +1,12 @@
 Here are the features we're planning for LinkedDataHub, in a decreasing priority order. Feedback is welcome.
-- [ ]  OpenID Connect-based login (with GitHub/Twitter/Google etc.)
+- [x]  OpenID Connect-based login (with GitHub/Twitter/Google etc.)
     - [ ]  API-level support with [refresh tokens](https://auth0.com/docs/tokens/refresh-tokens)
 
 - [ ]  Decentralized use cases
-    - [ ]  Saving a local copy of a remote document 
+    - [x]  Saving a local copy of a remote document 
     - [ ]  Editing documents in a remote LDH app
 
-- [ ]  Multi-language UI
+- [x]  Multi-language UI
 
 - [ ]  Full-text search
     
@@ -20,15 +20,15 @@ Here are the features we're planning for LinkedDataHub, in a decreasing priority
     
     JSON-LD with [schema.org](http://schema.org) metadata embedded in HTML (requires some kind of mapping if data is not using schema.org)
 
-- [ ]  Ontology import that generates constructors for classes
+- [x]  Ontology import that generates constructors for classes
 
     Currently exists in experimental form
 
-- [ ]  New UI for constructors: template with fields (as in Podio, PowerApps etc) instead of SPARQL query string
+- [x]  New UI for constructors: template with fields (as in Podio, PowerApps etc) instead of SPARQL query string
 
     It could possibly be reused for CSV mapping queries
 
-- [ ]  Date/time picker widget
+- [x]  Date/time picker widget
 - [ ]  New HTML+RDFa editor that allows:
     - [ ]  Semantic annotations (e.g. selecting text, choosing property from typeahead and entering a value to create a triple)
     - [ ]  Embedding objects, similar to notebooks
