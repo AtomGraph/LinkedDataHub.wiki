@@ -37,8 +37,8 @@ Here are the features we're planning for LinkedDataHub, in a decreasing priority
         - [ ]  Charts
         - [ ]  SPARQL queries/results
         - [ ]  HTML content
-- [ ]  Improved map layout
-    - [ ] Support for WKT literals (including polygons)
+- [x]  Improved map layout
+    - [x] Support for WKT literals (including polygons)
 - [ ]  Improved graph layout
     - [ ]  Selecting/moving nodes
     - [ ]  Editing RDF in graph mode
