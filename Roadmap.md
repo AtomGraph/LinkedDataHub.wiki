@@ -45,7 +45,7 @@ Here are the features we're planning for LinkedDataHub, in a decreasing priority
 - [ ]  Graceful degradation
     
     Make sure the UI is still functional with JavaScript disabled
-- [ ]  Document versioning
+- [ ]  Document versioning (possibly support for the [Memento protocol](https://mementoweb.org/guide/rfc/))
     - [ ]  See a list of revisions
     - [ ]  See changes between revisions
 - [ ]  Comments on documents? Social media style
