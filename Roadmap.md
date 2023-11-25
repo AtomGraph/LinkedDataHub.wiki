@@ -40,7 +40,7 @@ Here are the features we're planning for LinkedDataHub, in a decreasing priority
 - [x]  Improved map layout
     - [x] Support for WKT literals (including polygons)
 - [ ]  Improved graph layout
-    - [ ]  Selecting/moving nodes
+    - [x]  Selecting/moving nodes
     - [ ]  Editing RDF in graph mode
 - [ ]  Graceful degradation
     
