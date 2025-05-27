@@ -6,7 +6,7 @@ Here are the features we're planning for LinkedDataHub, in a decreasing priority
     - [x]  Saving a local copy of a remote document 
     - [ ]  Editing documents in a remote LDH app
 
-- [ ]  Inline RDF editing
+- [x]  Inline RDF editing
 
 - [x]  Multi-language UI
 
