@@ -41,7 +41,7 @@ graph TD
 ## Benefits
 
 ### 1. **Framework Independence**
-- CONSTRUCT queries remain unchanged across CSS frameworks
+- `CONSTRUCT` queries remain unchanged across CSS frameworks
 - Switch frameworks by changing XSLT template modes
 - Support multiple frameworks simultaneously
 
