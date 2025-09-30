@@ -1,4 +1,3 @@
-# Penetration Test Report
 ## LinkedDataHub
 
 **Version:** 0.2  
