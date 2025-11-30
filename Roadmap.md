@@ -44,9 +44,12 @@ Here are the features we're planning for LinkedDataHub, in a decreasing priority
 - [ ]  Improved graph layout
     - [x]  Selecting/moving nodes
     - [ ]  Editing RDF in graph mode
+- [ ]  Support for [packages](https://github.com/AtomGraph/LinkedDataHub-Apps/pull/29) that combine RDF ontology and XSLT stylesheet
+- [ ]  Vocabulary editor modes
+    - [ ]  OWL ontology editor
+    - [ ]  SKOS taxonomy editor
 - [ ]  Graceful degradation
-    
-    Make sure the UI is still functional with JavaScript disabled
+    -[ ] Make sure the UI is still functional with JavaScript disabled
 - [ ]  Document versioning (possibly support for the [Memento protocol](https://mementoweb.org/guide/rfc/))
     - [ ]  See a list of revisions
     - [ ]  See changes between revisions
