@@ -31,6 +31,11 @@ Here are the features we're planning for LinkedDataHub, in a decreasing priority
     It could possibly be reused for CSV mapping queries
 
 - [x]  Date/time picker widget
+
+- [ ] Get rid of the server-side Linked Data proxy
+    - [ ]  Load RDF data from remote sources client-side (this will make sources that do not send CORS headers inaccessible)
+    - [ ]  Re-serialize RDF to RDF/XML (accepted by the XSLT stylesheets) client-side
+
 - [ ]  New HTML+RDFa editor that allows:
     - [ ]  Semantic annotations (e.g. selecting text, choosing property from typeahead and entering a value to create a triple)
     - [ ]  Embedding objects, similar to notebooks
