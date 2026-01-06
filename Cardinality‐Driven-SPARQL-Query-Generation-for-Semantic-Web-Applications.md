@@ -1,5 +1,3 @@
-# Cardinality-Driven SPARQL Query Generation for Semantic Web Applications
-
 ## Abstract
 
 This document presents a methodology for automatically generating efficient SPARQL queries by leveraging OWL cardinality constraints to identify meaningful one-to-many (1:N) object property relationships. Rather than generating queries for all properties indiscriminately, this approach uses semantic metadata to focus only on properties that represent variable-sized collections, resulting in significant efficiency gains and more intuitive user interfaces.
