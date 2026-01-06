@@ -65,18 +65,18 @@ Package metadata resolves as Linked Data from the package URI using standard Lin
 
 Contains two layers:
 
-**A. RDF Vocabulary Classes and Properties**
-```turtle
-skos:Concept a owl:Class ;
-    rdfs:label "Concept" .
+**A. Vocabulary Import**
 
-skos:narrower a owl:ObjectProperty ;
-    rdfs:label "has narrower" .
+Imports the external vocabulary using `owl:imports`:
+
+```turtle
+<https://packages.linkeddatahub.com/skos/ns.ttl> a owl:Ontology ;
+    owl:imports <http://www.w3.org/2004/02/skos/core> .
 ```
 
 **B. Template Blocks (ldh:template)**
 
-SPARQL-based views attached to RDF types:
+SPARQL-based views attached to RDF types from the imported vocabulary:
 
 ```turtle
 skos:Concept ldh:template ns:NarrowerConcepts .
