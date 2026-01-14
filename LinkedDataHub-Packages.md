@@ -1,24 +1,3 @@
-This document describes the LinkedDataHub package system for extending dataspaces with reusable vocabulary and UI components.
-
-## Overview
-
-LinkedDataHub packages provide **vocabulary support** (RDF ontologies) with **custom presentation** (XSLT templates) for rendering specific RDF vocabularies. Packages are declarative, installation-time composed, and fully data-driven.
-
-### Key Features
-
-- 📦 **Modular** - Packages are external, independently versioned components
-- 🔌 **Pluggable** - Install/uninstall via REST API without code changes
-- 🎨 **Unified** - Vocabulary and presentation defined together
-- ⚡ **Performant** - Pre-composed at installation time, no runtime overhead
-
-## Architecture
-
-![LinkedDataHub Package Architecture](architecture-with-packages.svg)
-
-Packages extend LinkedDataHub at two layers:
-- **Ontology layer** - via `owl:imports` from namespace ontology to package ontology
-- **Presentation layer** - via `xsl:import` from master stylesheet to package stylesheet
-
 ## Package Structure
 
 Each package consists of:
@@ -55,7 +34,7 @@ Package metadata resolves as Linked Data from the package URI using standard Lin
 <https://packages.linkeddatahub.com/skos/#this> a lapp:Package ;
     rdfs:label "SKOS Package" ;
     dct:description "SKOS vocabulary support with custom templates" ;
-    ldt:ontology <https://raw.githubusercontent.com/AtomGraph/LinkedDataHub-Apps/master/packages/skos/ns.ttl> ;
+    ldt:ontology <https://raw.githubusercontent.com/AtomGraph/LinkedDataHub-Apps/master/packages/skos/ns.ttl#> ;
     ac:stylesheet <https://raw.githubusercontent.com/AtomGraph/LinkedDataHub-Apps/master/packages/skos/layout.xsl> .
 ```
 
@@ -70,7 +49,7 @@ Contains two layers:
 Imports the external vocabulary using `owl:imports`:
 
 ```turtle
-<https://packages.linkeddatahub.com/skos/ns.ttl> a owl:Ontology ;
+<https://raw.githubusercontent.com/AtomGraph/LinkedDataHub-Apps/master/packages/skos/ns.ttl#> a owl:Ontology ;
     owl:imports <http://www.w3.org/2004/02/skos/core> .
 ```
 
@@ -132,16 +111,6 @@ install-package.sh \
   --package "https://packages.linkeddatahub.com/skos/#this"
 ```
 
-### Method 3: HTTP API
-
-```bash
-curl -k -X POST \
-  -E ssl/owner/cert.pem:Password \
-  -H "Content-Type: application/x-www-form-urlencoded" \
-  --data-urlencode "package-uri=https://packages.linkeddatahub.com/skos/#this" \
-  "https://admin.localhost:4443/packages/install"
-```
-
 ## Prerequisites
 
 Before installing packages, **master stylesheets** must exist in the webapp directory:
@@ -192,30 +161,6 @@ When you install a package, the system:
 
 **Note**: The master stylesheet must already exist or installation will fail with `InternalServerErrorException`.
 
-## Uninstalling Packages
-
-### CLI Script
-
-```bash
-uninstall-package.sh \
-  -b https://localhost:4443/ \
-  -f ssl/owner/cert.pem \
-  -p Password \
-  --package https://packages.linkeddatahub.com/skos/#this
-```
-
-### HTTP API
-
-```bash
-curl -k -X POST \
-  -E ssl/owner/cert.pem:Password \
-  -H "Content-Type: application/x-www-form-urlencoded" \
-  --data-urlencode "package-uri=https://packages.linkeddatahub.com/skos/#this" \
-  "https://admin.localhost:4443/packages/uninstall"
-```
-
-Uninstallation removes the package ontology document, removes the `owl:imports` triple, deletes the package stylesheet files, and regenerates the master stylesheet.
-
 ## Architecture
 
 ### Installation-Time vs Runtime
@@ -263,38 +208,31 @@ webapp/
 ```turtle
 # In admin SPARQL endpoint at <${admin_base}ontologies/{hash}/>
 # Package ontology stored as a document where {hash} is SHA-1 of ontology URI
-<https://packages.linkeddatahub.com/skos/ns.ttl> a owl:Ontology ;
+<https://raw.githubusercontent.com/AtomGraph/LinkedDataHub-Apps/master/packages/skos/ns.ttl#> a owl:Ontology ;
     # ... package ontology content ...
 
 # In admin SPARQL endpoint (namespace graph at <${admin_base}ontologies/namespace/>)
 # Namespace ontology imports package ontology
 <https://localhost:4443/ns#> a owl:Ontology ;
-    owl:imports <https://packages.linkeddatahub.com/skos/ns.ttl> .
+    owl:imports <https://raw.githubusercontent.com/AtomGraph/LinkedDataHub-Apps/master/packages/skos/ns.ttl#> .
 
 # In system.trig (application config)
 <urn:linkeddatahub:apps/end-user> a lapp:EndUserApplication ;
     ldt:ontology <https://localhost:4443/ns#> ;
     ac:stylesheet <static/xsl/layout.xsl> ;  # Master stylesheet
-    # ldh:import <package-uri> (TODO - not yet implemented)
 ```
 
 ## Available Packages
 
-- **[SKOS](https://packages.linkeddatahub.com/skos/)** - SKOS vocabulary support (concepts, schemes, collections)
+List of available packagcan be found in the [LinkedDataHub-Apps](https://github.com/AtomGraph/LinkedDataHub-Apps/tree/develop/packages) repository.
 
 ## Creating New Packages
-
-### Quick Start
 
 1. Create directory: `packages/<name>/`
 2. Write `ns.ttl` with vocabulary and template blocks
 3. Write `layout.xsl` with XSLT templates (using system modes like `bs2:*`, `xhtml:*`, etc.)
 4. Publish package metadata as Linked Data at `https://packages.linkeddatahub.com/<name>/#this`
 5. Ensure the metadata contains `ldt:ontology` and `ac:stylesheet` properties pointing to the package resources
-
-### Complete Example
-
-See the [SKOS package](https://github.com/AtomGraph/LinkedDataHub-Apps/tree/develop/packages/skos) for a complete working example.
 
 ## Vocabulary Reference
 
@@ -306,47 +244,6 @@ See the [SKOS package](https://github.com/AtomGraph/LinkedDataHub-Apps/tree/deve
 
 - `ldt:ontology` - Points to package ontology URI (from LDT vocabulary)
 - `ac:stylesheet` - Points to package stylesheet URI (from AtomGraph Client vocabulary)
-- `ldh:import` - Application property linking to imported packages (from LDH vocabulary)
-
-## Troubleshooting
-
-### Package installation fails with 422
-
-**Problem**: Server returns 422 Unprocessable Entity
-
-**Solution**: Package metadata cannot be loaded. Check:
-- Package URI is resolvable and returns RDF
-- Package metadata includes `ldt:ontology` and/or `ac:stylesheet` properties
-- At least one of ontology or stylesheet is specified
-- If using location-mapping, verify the mapping is correct
-
-### Master stylesheet not found
-
-**Problem**: Installation fails with InternalServerErrorException
-
-**Solution**: Master stylesheet doesn't exist. Ensure:
-- `/static/xsl/layout.xsl` exists in webapp directory
-- File has been deployed with the application
-- File is writable by the application server
-
-### Package stylesheet not rendering
-
-**Problem**: Package is installed but UI doesn't change
-
-**Solution**:
-- Check master stylesheet contains the package import
-- Clear browser cache
-- Verify XSLT template modes match system modes (bs2:*, xhtml:*, etc.)
-- Check template priorities and specificity
-
-### Ontology classes not recognized
-
-**Problem**: Package ontology classes don't appear in forms/UI
-
-**Solution**:
-- Verify namespace ontology was cleared and reloaded
-- Check `owl:imports` triple was added to namespace graph
-- Restart application to reload ontology model if needed
 
 ## Notes
 
