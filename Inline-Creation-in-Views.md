@@ -213,9 +213,9 @@ schema:employee ldh:view :EmployeeList .
 
 ## Related Documentation
 
-- [Packages Reference](https://github.com/AtomGraph/LinkedDataHub-Apps/blob/master/linkeddatahub/docs/reference/administration/packages.ttl) - Property-driven view architecture
+- [Packages Reference](https://atomgraph.github.io/LinkedDataHub/linkeddatahub/docs/reference/administration/packages/) - Property-driven view architecture
 - [SKOS Package](https://github.com/AtomGraph/LinkedDataHub-Apps/tree/master/packages/skos) - Example implementation with `ldh:view` and `ldh:inverseView`
-- [Stylesheets Reference](https://github.com/AtomGraph/LinkedDataHub-Apps/blob/master/linkeddatahub/docs/reference/stylesheets/) - XSLT customization patterns
+- [Stylesheets Reference](https://atomgraph.github.io/LinkedDataHub/linkeddatahub/docs/reference/stylesheets/) - XSLT customization patterns
 
 ## Version
 
