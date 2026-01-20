@@ -1,3 +1,5 @@
+## Overview
+
 This document proposes a feature for enabling users to create related items inline within resource views, eliminating the need to navigate away from context.
 
 ## Problem Statement
@@ -47,20 +49,22 @@ To enable inline creation within views, add the following properties to `ldh:Vie
 
 #### Required Properties
 
-- **`ldh:property`**: Specifies the RDF property that links the parent resource to newly created items
-  - For `ldh:view`: The property the view is attached to (forward relationship)
-  - For `ldh:inverseView`: The property the view is attached to (inverse relationship)
-
 - **`ldh:container`**: The container URI where new items will be created via HTTP PUT
 
 #### Optional Properties
 
 - **`ldh:showWhenEmpty`**: Controls whether the view displays when the query returns no results (defaults to `true`)
 
-### Type Inference
+### Automatic Inference
 
-The RDF class of created items is automatically inferred from the property's ontology definition:
+The property-driven architecture enables automatic inference of:
 
+**Property** - Implicit from the view's attachment point:
+- The property that has `ldh:view` or `ldh:inverseView` pointing to this view
+- For `ldh:view`: Forward relationship (parent → child)
+- For `ldh:inverseView`: Inverse relationship (child → parent)
+
+**Type** - Inferred from the property's ontology definition:
 - **Forward relationships (`ldh:view`)**: Use the property's `rdfs:range`
 - **Inverse relationships (`ldh:inverseView`)**: Use the property's `rdfs:domain`
 
@@ -69,53 +73,65 @@ Example:
 # skos:narrower has rdfs:range skos:Concept
 skos:narrower ldh:view :NarrowerConcepts .
 
-# Inline creation in :NarrowerConcepts will create skos:Concept instances
+# Property is implicit: skos:narrower (from attachment)
+# Type is inferred: skos:Concept (from rdfs:range)
+# Direction: forward (ldh:view)
 ```
 
 ```turtle
 # skos:inScheme has rdfs:domain skos:Concept
 skos:inScheme ldh:inverseView :ConceptsInScheme .
 
-# Inline creation in :ConceptsInScheme will create skos:Concept instances
+# Property is implicit: skos:inScheme (from attachment)
+# Type is inferred: skos:Concept (from rdfs:domain)
+# Direction: inverse (ldh:inverseView)
 ```
 
 ## Implementation Strategy
 
-### 1. Pattern Inference (Primary Approach)
+### 1. Automatic Inference (Primary Approach)
 
-For ~80% of common cases, automatically extract metadata from the view definition:
+For ~80% of common cases, everything is automatically inferred:
 
-1. **Infer `ldh:property`**: Detect the property from the view's attachment point (the property that has `ldh:view` or `ldh:inverseView` pointing to this view)
-2. **Infer target class**:
-   - For `ldh:view`: Look up `rdfs:range` of the property in the ontology
-   - For `ldh:inverseView`: Look up `rdfs:domain` of the property in the ontology
-3. **Infer `ldh:container`**: Use application conventions or configuration
+1. **Infer property**: Query ontology for `?property ldh:view <thisView>` or `?property ldh:inverseView <thisView>`
+2. **Infer type**:
+   - For `ldh:view`: Query `?property rdfs:range ?type`
+   - For `ldh:inverseView`: Query `?property rdfs:domain ?type`
+3. **Use configured container**: From `ldh:container` on the view
 
-This works for straightforward patterns like:
-```sparql
-SELECT ?narrower
-WHERE { GRAPH ?graph { $about skos:narrower ?narrower } }
+Example (no explicit metadata needed):
+
+```turtle
+skos:narrower ldh:view :NarrowerConcepts .
+
+:NarrowerConcepts a ldh:View ;
+    dct:title "Narrower concepts" ;
+    spin:query :SelectNarrowerConcepts ;
+    ldh:container <concepts/> .
+
+# Everything else is automatic!
 ```
 
-### 2. Explicit Metadata (Fallback)
+### 2. Explicit Container (Always Required)
 
-For complex scenarios, developers specify metadata explicitly:
-
-- Property paths: `skos:broader+`
-- UNION queries with multiple properties
-- Missing `rdfs:range` or `rdfs:domain` definitions
-- Complex JOINs or filters
-
-Example with explicit metadata:
+The only metadata that MUST be specified is the container:
 
 ```turtle
 :NarrowerConcepts a ldh:View ;
     dct:title "Narrower concepts" ;
     spin:query :SelectNarrowerConcepts ;
-    ldh:property skos:narrower ;
-    ldh:container <concepts/> ;
-    ldh:showWhenEmpty true .
+    ldh:container <concepts/> .  # Required: where to create items
 ```
+
+### 3. Edge Cases
+
+For complex scenarios where inference might fail:
+- Property paths: `skos:broader+`
+- UNION queries with multiple properties
+- Missing `rdfs:range` or `rdfs:domain` definitions
+- Transitive properties
+
+In these cases, inline creation may need to be disabled or handled with custom logic.
 
 ## User Flow
 
@@ -126,11 +142,12 @@ Viewing a `skos:Concept` resource:
 1. User sees "Narrower Concepts" view displaying existing narrower concepts
 2. View includes an **[Add New]** button
 3. Clicking opens a modal form for creating a new concept
-4. User enters concept details (slug, label, definition, etc.)
+4. System infers property from attachment: `skos:narrower`
 5. System infers type from `rdfs:range` of `skos:narrower` → `skos:Concept`
-6. System issues HTTP PUT to create the new concept
-7. System automatically adds `parent skos:narrower newConcept` triple
-8. View refreshes to show the new concept
+6. User enters concept details (slug, label, definition, etc.)
+7. System issues HTTP PUT to `ldh:container` to create the new concept
+8. System automatically adds `parent skos:narrower newConcept` triple
+9. View refreshes to show the new concept
 
 ### Inverse Relationship Example (ldh:inverseView)
 
@@ -139,11 +156,12 @@ Viewing a `skos:ConceptScheme` resource:
 1. User sees "Concepts in Scheme" view displaying concepts that reference this scheme
 2. View includes an **[Add New]** button
 3. Clicking opens a modal form for creating a new concept
-4. User enters concept details
+4. System infers property from attachment: `skos:inScheme`
 5. System infers type from `rdfs:domain` of `skos:inScheme` → `skos:Concept`
-6. System issues HTTP PUT to create the new concept
-7. System automatically adds `newConcept skos:inScheme scheme` triple
-8. View refreshes to show the new concept
+6. User enters concept details
+7. System issues HTTP PUT to `ldh:container` to create the new concept
+8. System automatically adds `newConcept skos:inScheme scheme` triple
+9. View refreshes to show the new concept
 
 ## Enterprise Applications
 
@@ -157,39 +175,34 @@ This feature enables building functional enterprise CRUD applications declarativ
 Example: Building a CRM using Schema.org:
 
 ```turtle
-schema:employee ldh:view :EmployeeList ;
-    ldh:inverseView :EmployerView .
+schema:employee ldh:view :EmployeeList .
 
 :EmployeeList a ldh:View ;
     dct:title "Employees" ;
     spin:query :SelectEmployees ;
-    ldh:property schema:employee ;
     ldh:container <employees/> .
 
-# Type is automatically inferred from rdfs:range of schema:employee
+# Property: inferred from attachment (schema:employee)
+# Type: inferred from rdfs:range of schema:employee
+# Direction: forward relationship (ldh:view)
 ```
 
 ## Implementation Checklist
 
 ### Vocabulary
-- [ ] Add `ldh:property` to `ldh.ttl`
 - [ ] Add `ldh:container` to `ldh.ttl`
 - [ ] Add `ldh:showWhenEmpty` to `ldh.ttl`
 
-### XSLT
-- [ ] Pattern inference logic to extract property from view attachment
-- [ ] Type inference via `rdfs:range` (forward) or `rdfs:domain` (inverse) lookup
-- [ ] [Add New] button rendering in view templates
-- [ ] Modal form with auto-populated linking property and inferred type
-- [ ] Client-side PUT request handling with Saxon-JS
-
-### Java Backend
-- [ ] Detect inline creation requests (via header or parameter)
-- [ ] Extract parent URI and property URI from request
-- [ ] Query ontology for `rdfs:range`/`rdfs:domain` to infer type
-- [ ] Add type triple to new resource
-- [ ] Automatically add linking triple on successful creation
-- [ ] Handle both forward (`ldh:view`) and inverse (`ldh:inverseView`) cases
+### XSLT (Client-Side)
+- [ ] SPARQL SELECT on ontology: Find property from view attachment (`SELECT ?property WHERE { ?property ldh:view <thisView> }` or `ldh:inverseView`)
+- [ ] SPARQL SELECT on ontology: Determine direction (check if result came from `ldh:view` or `ldh:inverseView` query)
+- [ ] SPARQL SELECT on ontology: Infer type via `rdfs:range` (forward) or `rdfs:domain` (inverse)
+- [ ] Render [Add New] button in view templates (only when `ldh:container` is present)
+- [ ] Show modal form with inferred type (standard LinkedDataHub form, but modal)
+- [ ] On form save: Issue PUT to `ldh:container` to create new instance (standard LinkedDataHub behavior)
+- [ ] After PUT succeeds: Issue PATCH to add linking triple:
+  - **Forward (`ldh:view`)**: PATCH parent document with `INSERT DATA { <parent> <property> <newInstance> }`
+  - **Inverse (`ldh:inverseView`)**: PATCH new document with `INSERT DATA { <newInstance> <property> <parent> }`
 
 ### Testing
 - [ ] HTTP tests for inline creation with forward relationships
