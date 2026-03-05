@@ -298,7 +298,7 @@ filter can dereference them).
 
 ## Limitations and Future Work
 
-- **BGP-only in v1**: full algebra matching (OPTIONAL, FILTER, UNION, subqueries) deferred
+- **BGP-only in v1**: full algebra matching (`OPTIONAL`, `FILTER`, `UNION`, subqueries) deferred
 - **No query cost analysis**: subsumption does not bound execution cost; consider pairing with
   a static complexity scorer (variable connectivity, join depth) as a complementary measure
 - **Template versioning**: if a template is updated, cached subsumption results may be stale
