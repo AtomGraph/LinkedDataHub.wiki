@@ -73,9 +73,14 @@ The `<div>` contains HTML block-level elements (`div`, `article`, `section`, `as
     <span property="ac:mode" resource="ac:ListMode"/>
   </div>
 
-  <!-- A chart block — renders a Google Chart -->
+  <!-- A SPARQL query defined inline as a fragment resource -->
+  <div about="#sales-query" typeof="sp:Select">
+    <span property="sp:text">SELECT ?month ?revenue WHERE { ... }</span>
+  </div>
+
+  <!-- A chart block — references the inline query by fragment URI -->
   <div about="#chart-1" typeof="ldh:ResultSetChart">
-    <span property="spin:query" resource="https://example.org/queries/sales/"/>
+    <span property="spin:query" resource="#sales-query"/>
     <span property="ldh:categoryVarName">month</span>
     <span property="ldh:seriesVarName">revenue</span>
     <span property="ldh:chartType" resource="ac:BarChart"/>
@@ -92,7 +97,8 @@ RDFa subject inheritance means inner elements without `@about` inherit the neare
 
 ```turtle
 <doc#view-1>   a ldh:View ; spin:query ldh:SelectChildren ; ac:mode ac:ListMode .
-<doc#chart-1>  a ldh:ResultSetChart ; spin:query <queries/sales/> ;
+<doc#sales-query>  a sp:Select ; sp:text "SELECT ?month ?revenue WHERE { ... }" .
+<doc#chart-1>  a ldh:ResultSetChart ; spin:query <doc#sales-query> ;
                ldh:categoryVarName "month" ; ldh:seriesVarName "revenue" ;
                ldh:chartType ac:BarChart .
 <doc#intro>    a schema:SectionOrPage ; schema:name "Introduction" ; schema:author <doc#alice> .
