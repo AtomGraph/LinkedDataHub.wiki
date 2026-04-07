@@ -20,22 +20,35 @@ The goal from the wiki article is preserved: **semantic structure separated from
 
 ## Document Model
 
-A `dh:Item` or `dh:Container` document is an XHTML+RDFa file. Its body contains HTML block-level elements (`div`, `article`, `section`, `aside`, etc.) carrying RDFa attributes. Blocks can be **arbitrarily nested** — to the extent that HTML block-level elements can be nested — which replaces the current flat `rdf:_1`/`rdf:_2` sequence model.
+A `dh:Item` or `dh:Container` document resource has a single optional `ldh:content` property whose value is an `rdf:XMLLiteral` — a `<div>` containing the XHTML+RDFa content. There are no separate block resources; the document carries its content inline as one literal.
+
+```turtle
+<https://example.org/doc/>
+    a dh:Item ;
+    dct:title "My Document" ;
+    ldh:content """<div xmlns="http://www.w3.org/1999/xhtml"
+                       prefix="ldh: https://w3id.org/atomgraph/linkeddatahub# ...">
+  ...blocks...
+</div>"""^^rdf:XMLLiteral .
+```
+
+The `<div>` contains HTML block-level elements (`div`, `article`, `section`, `aside`, etc.) carrying RDFa attributes. Blocks can be **arbitrarily nested** — to the extent that HTML block-level elements can be nested — which replaces the current flat `rdf:_1`/`rdf:_2` sequence model. **Block `@about` values use fragment URIs** (`#id`) since blocks are parts of the document.
 
 ```xml
-<body prefix="foaf: http://xmlns.com/foaf/0.1/ schema: https://schema.org/
-              dct: http://purl.org/dc/terms/">
+<div xmlns="http://www.w3.org/1999/xhtml"
+     prefix="foaf: http://xmlns.com/foaf/0.1/ schema: https://schema.org/
+             dct: http://purl.org/dc/terms/">
 
-  <article about="https://example.org/docs/report/"
+  <article about="#report"
            typeof="schema:Report">
     <h1 property="schema:name">Annual Report</h1>
 
-    <section about="https://example.org/docs/report/#intro"
+    <section about="#intro"
              typeof="schema:SectionOrPage"
              property="schema:hasPart">
       <h2 property="schema:name">Introduction</h2>
 
-      <div about="https://example.org/people/alice/"
+      <div about="#alice"
            typeof="foaf:Person"
            property="schema:author">
         <span property="foaf:name">Alice Smith</span>
@@ -43,15 +56,16 @@ A `dh:Item` or `dh:Container` document is an XHTML+RDFa file. Its body contains 
     </section>
   </article>
 
-</body>
+</div>
 ```
 
 **Block `@about` values are fragment URIs** (`#fragment`) — blocks are parts of the document, not standalone resources. LDH-specific typed objects (`ldh:View`, `ldh:ResultSetChart`, etc.) appear exactly like any other block, with their properties as `@property` children. No `ldh:Object` wrapper, no `rdf:value` indirection:
 
 ```xml
-<body prefix="ldh: https://w3id.org/atomgraph/linkeddatahub#
-              spin: http://spinrdf.org/spin#
-              ac: https://w3id.org/atomgraph/client#">
+<div xmlns="http://www.w3.org/1999/xhtml"
+     prefix="ldh: https://w3id.org/atomgraph/linkeddatahub#
+             spin: http://spinrdf.org/spin#
+             ac: https://w3id.org/atomgraph/client#">
 
   <!-- A view block — renders a SPARQL-driven widget -->
   <div about="#view-1" typeof="ldh:View">
@@ -67,7 +81,7 @@ A `dh:Item` or `dh:Container` document is an XHTML+RDFa file. Its body contains 
     <span property="ldh:chartType" resource="ac:BarChart"/>
   </div>
 
-</body>
+</div>
 ```
 
 The `ldh:Block` XSLT mode matches `@typeof="ldh:View"` and renders the SPARQL widget; matches `@typeof="ldh:ResultSetChart"` and renders the chart. The semantic type drives rendering directly.
@@ -119,7 +133,7 @@ SELECT ?name WHERE { <alice/> foaf:name ?name }
 
 | Current (LDH v5) | LDH v6 |
 |---|---|
-| `ldh:XHTML` block type | Any XHTML element with `@property` children |
+| `ldh:XHTML` block type + `rdf:value rdf:XMLLiteral` | `ldh:content rdf:XMLLiteral` on the document resource (a `<div>` with XHTML+RDFa) |
 | `ldh:Object` wrapper + `rdf:value` indirection to typed resource | `@about` + `@typeof` directly on the XHTML element — no wrapper |
 | `[ a ldh:Object ; rdf:value ldh:ChildrenView ]` (where `ldh:ChildrenView a ldh:View`) | `<div about="ldh:ChildrenView" typeof="ldh:View">` |
 | `[ a ldh:Object ; rdf:value <c> ]` (where `<c> a ldh:ResultSetChart`) | `<div about="<c>" typeof="ldh:ResultSetChart">` |
