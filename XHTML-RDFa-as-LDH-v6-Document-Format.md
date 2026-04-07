@@ -46,14 +46,43 @@ A `dh:Item` or `dh:Container` document is an XHTML+RDFa file. Its body contains 
 </body>
 ```
 
+**Block `@about` values are fragment URIs** (`#fragment`) — blocks are parts of the document, not standalone resources. LDH-specific typed objects (`ldh:View`, `ldh:ResultSetChart`, etc.) appear exactly like any other block, with their properties as `@property` children. No `ldh:Object` wrapper, no `rdf:value` indirection:
+
+```xml
+<body prefix="ldh: https://w3id.org/atomgraph/linkeddatahub#
+              spin: http://spinrdf.org/spin#
+              ac: https://w3id.org/atomgraph/client#">
+
+  <!-- A view block — renders a SPARQL-driven widget -->
+  <div about="#view-1" typeof="ldh:View">
+    <span property="spin:query" resource="ldh:SelectChildren"/>
+    <span property="ac:mode" resource="ac:ListMode"/>
+  </div>
+
+  <!-- A chart block — renders a Google Chart -->
+  <div about="#chart-1" typeof="ldh:ResultSetChart">
+    <span property="spin:query" resource="https://example.org/queries/sales/"/>
+    <span property="ldh:categoryVarName">month</span>
+    <span property="ldh:seriesVarName">revenue</span>
+    <span property="ldh:chartType" resource="ac:BarChart"/>
+  </div>
+
+</body>
+```
+
+The `ldh:Block` XSLT mode matches `@typeof="ldh:View"` and renders the SPARQL widget; matches `@typeof="ldh:ResultSetChart"` and renders the chart. The semantic type drives rendering directly.
+
 **No `@class` is stored.** The author declares `@typeof` — XSLT derives all CSS classes from it at render time. Framework classes are never persisted.
 
-RDFa subject inheritance means inner elements without `@about` inherit the nearest ancestor's subject. The extracted triples form a proper RDF graph:
+RDFa subject inheritance means inner elements without `@about` inherit the nearest ancestor's subject. Extracted triples form a proper RDF graph:
 
 ```turtle
-<report/>  a schema:Report ; schema:name "Annual Report" ; schema:hasPart <intro/> .
-<intro/>   a schema:SectionOrPage ; schema:name "Introduction" ; schema:author <alice/> .
-<alice/>   a foaf:Person ; foaf:name "Alice Smith" .
+<doc#view-1>   a ldh:View ; spin:query ldh:SelectChildren ; ac:mode ac:ListMode .
+<doc#chart-1>  a ldh:ResultSetChart ; spin:query <queries/sales/> ;
+               ldh:categoryVarName "month" ; ldh:seriesVarName "revenue" ;
+               ldh:chartType ac:BarChart .
+<doc#intro>    a schema:SectionOrPage ; schema:name "Introduction" ; schema:author <doc#alice> .
+<doc#alice>    a foaf:Person ; foaf:name "Alice Smith" .
 ```
 
 ---
@@ -91,10 +120,49 @@ SELECT ?name WHERE { <alice/> foaf:name ?name }
 | Current (LDH v5) | LDH v6 |
 |---|---|
 | `ldh:XHTML` block type | Any XHTML element with `@property` children |
-| `ldh:Object` block type | XHTML element with `@about` pointing to resource URI |
+| `ldh:Object` wrapper + `rdf:value` indirection to typed resource | `@about` + `@typeof` directly on the XHTML element — no wrapper |
+| `[ a ldh:Object ; rdf:value ldh:ChildrenView ]` (where `ldh:ChildrenView a ldh:View`) | `<div about="ldh:ChildrenView" typeof="ldh:View">` |
+| `[ a ldh:Object ; rdf:value <c> ]` (where `<c> a ldh:ResultSetChart`) | `<div about="<c>" typeof="ldh:ResultSetChart">` |
 | `rdf:_1`, `rdf:_2`, ... flat sequence | DOM order + arbitrary nesting |
 | SPARQL CONSTRUCT templates (wiki approach) | XHTML+RDFa document IS the structure |
 | SPARQL UPDATE to reorder blocks | DOM manipulation + re-sync |
+
+---
+
+## Specialized Block Rendering from XHTML+RDFa
+
+In v5, specialized block rendering (views, charts) works by navigating the input RDF/XML document via XPath — e.g. `key('resources', $uri)/spin:query/@rdf:resource` to look up a property on a resource. In v6, the XSLT navigates the XHTML+RDFa DOM instead, reading properties from `@property` child elements.
+
+The `ldh:Block` mode dispatches to type-specific templates by matching on `@typeof`. Each template reads its required properties from `@property` children using XPath:
+
+```xml
+<!-- View: executes a SPARQL SELECT and renders results -->
+<xsl:template match="*[@typeof[tokenize(., '\s+') = 'ldh:View']]" mode="ldh:Block">
+    <xsl:variable name="query-uri"
+        select="*[@property = 'spin:query']/@resource"/>
+    <xsl:variable name="mode-uri"
+        select="*[@property = 'ac:mode']/@resource"/>
+    <!-- fetch query text, execute via SPARQL endpoint, render results -->
+    <!-- logic migrated from client/block/view.xsl -->
+</xsl:template>
+
+<!-- ResultSetChart: executes SPARQL SELECT and renders a chart widget -->
+<xsl:template match="*[@typeof[tokenize(., '\s+') = 'ldh:ResultSetChart']]" mode="ldh:Block">
+    <xsl:variable name="query-uri"
+        select="*[@property = 'spin:query']/@resource"/>
+    <xsl:variable name="category-var"
+        select="*[@property = 'ldh:categoryVarName']/text()"/>
+    <xsl:variable name="series-var"
+        select="*[@property = 'ldh:seriesVarName']/text()"/>
+    <xsl:variable name="chart-type"
+        select="*[@property = 'ldh:chartType']/@resource"/>
+    <!-- logic migrated from client/block/chart.xsl -->
+</xsl:template>
+```
+
+The SPARQL query execution and result rendering logic is **migrated from the existing `client/block/view.xsl` and `client/block/chart.xsl`** — the same IXSL async fetch pattern is reused. The only change is the input: v5 navigates the RDF/XML document via `key('resources', ...)` XPath lookups; v6 navigates `@property` child elements in the XHTML+RDFa DOM.
+
+The existing `client/block/` subdirectory templates (`view.xsl`, `chart.xsl`, `query.xsl`, `object.xsl`) are refactored into `ldh:Block` mode templates in `xsl/ldh/`, with their property-reading XPath updated accordingly.
 
 ---
 
