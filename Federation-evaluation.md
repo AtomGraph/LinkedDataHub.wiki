@@ -2,7 +2,7 @@
 
 **An evaluation of LinkedDataHub's federation architecture**
 
-Status: evaluation of LinkedDataHub 5.6.0 (master, July 2026). Companion to [AUDIT-ROADMAP.md](AUDIT-ROADMAP.md); same register — every empirical claim cites `path:line` or a commit, every normative claim cites an axiom or an external spec.
+Status: evaluation of LinkedDataHub 5.6.0 (master, July 2026). Companion to [Audit roadmap](Audit-roadmap); same register — every empirical claim cites `path:line` or a commit, every normative claim cites an axiom or an external spec.
 
 ---
 
@@ -275,4 +275,4 @@ Sources: `ResponseHeadersFilter.java:68-91`, `ProxyRequestFilter.java:402-408`, 
 - Reynolds, J. C. *Types, Abstraction and Parametric Polymorphism* (1983); Wadler, P. *Theorems for Free!* (1989).
 - Solid Protocol; Web Access Control (WAC); ActivityPub (W3C REC); Linked Data Notifications (LDN); WebSub; VoID; DCAT.
 - LinkedDataHub wiki: [Roadmap](https://github.com/AtomGraph/LinkedDataHub/wiki/Roadmap), [XHTML+RDFa as LDH v6 Document Format](https://github.com/AtomGraph/LinkedDataHub/wiki/XHTML-RDFa-as-LDH-v6-Document-Format), [Graph Versioning Implementation Plan](https://github.com/AtomGraph/LinkedDataHub/wiki/Graph-Versioning-Implementation-Plan).
-- [AUDIT-ROADMAP.md](AUDIT-ROADMAP.md) (this repository).
+- [Audit roadmap](Audit-roadmap) (this repository).
