@@ -89,7 +89,7 @@ The `<div>` contains HTML block-level elements (`div`, `article`, `section`, `as
 </div>
 ```
 
-The `ldh:Block` XSLT mode matches `@typeof="ldh:View"` and renders the SPARQL widget; matches `@typeof="ldh:ResultSetChart"` and renders the chart. The semantic type drives rendering directly.
+The `ldh:Block` XSLT mode matches `@typeof="ldh:View"` and renders the SPARQL widget; matches `@typeof="ldh:ResultSetChart"` and renders the chart. The semantic type drives rendering directly. Note that `ldh:Block` names only the **rendering mode** — there is no `ldh:Block` RDF class and blocks are never typed as such: the v5 block resources (`ldh:XHTML`, `ldh:Object`) are exactly what v6 retires in favor of plain nested XHTML+RDFa elements.
 
 ### Reference blocks — embedding an existing resource
 
