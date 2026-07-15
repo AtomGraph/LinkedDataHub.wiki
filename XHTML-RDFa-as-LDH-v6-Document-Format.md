@@ -32,7 +32,7 @@ A `dh:Item` or `dh:Container` document resource has a single optional `ldh:conte
 </div>"""^^rdf:XMLLiteral .
 ```
 
-The `<div>` contains HTML block-level elements (`div`, `article`, `section`, `aside`, etc.) carrying RDFa attributes. Blocks can be **arbitrarily nested** — to the extent that HTML block-level elements can be nested — which replaces the current flat `rdf:_1`/`rdf:_2` sequence model. **Block `@about` values use fragment URIs** (`#id`) since blocks are parts of the document.
+The `<div>` contains HTML block-level elements (`div`, `article`, `section`, `aside`, etc.) carrying RDFa attributes. Blocks can be **arbitrarily nested** — to the extent that HTML block-level elements can be nested — which replaces the current flat `rdf:_1`/`rdf:_2` sequence model. **Block `@about` values use fragment URIs** (`#id`) since blocks are parts of the document — with one deliberate exception, the *reference block* (see below), whose `@about` is the referenced external resource's own absolute URI.
 
 ```xml
 <div xmlns="http://www.w3.org/1999/xhtml"
@@ -91,6 +91,27 @@ The `<div>` contains HTML block-level elements (`div`, `article`, `section`, `as
 
 The `ldh:Block` XSLT mode matches `@typeof="ldh:View"` and renders the SPARQL widget; matches `@typeof="ldh:ResultSetChart"` and renders the chart. The semantic type drives rendering directly.
 
+### Reference blocks — embedding an existing resource
+
+The v5 `ldh:Object` had one remaining use case the typed-block idiom doesn't cover: embedding a resource that is **not defined in this document** — another LDH document's resource, a DBpedia entity, anything with a dereferenceable URI. In v6 this needs no node at all. A **reference block** is an *empty* block element whose `@about` is the referenced resource's own absolute URI:
+
+```xml
+<ul>
+  <li>Author of the analytical engine notes:
+    <div about="http://dbpedia.org/resource/Ada_Lovelace"></div>
+  </li>
+</ul>
+```
+
+Naming the resource IS the reference; placement is carried by the XHTML structure (v5 needed a wrapper node because a reference had to occupy an `rdf:_N` sequence position — with structural placement that reason is gone). The fragment rule disambiguates for free:
+
+- **fragment `@about`** (`#id`) — the block is a *document part*: a defined block or annotated content;
+- **absolute non-document `@about` on an empty element** — a *reference block*: dereference the URI (content negotiation; DBpedia, for example, 303-redirects to RDF/XML and allows CORS) and render the resource's description in place.
+
+The RDFa extraction of an empty `div[@about]` is **zero triples** — like an `<img src>`, the reference is structural, so no scaffolding statements (`a ldh:Object`, `rdf:value`) enter the content graph. An element with content and an external `@about` is *not* a reference block — it is ordinary annotated content making claims about that resource.
+
+One trade-off is deliberate: the v5 `ldh:Object` node could carry per-embedding metadata such as `ac:mode` (render this embed as list/map/read view). A bare reference has no subject to hang a mode on — hanging it on the referenced resource would assert rendering preferences as facts about, say, Ada Lovelace. Embeds that need a per-embedding rendering mode remain typed blocks (e.g. `ldh:View` with `ac:mode`); plain references render in the default mode for the resource.
+
 **No `@class` is stored.** The author declares `@typeof` — XSLT derives all CSS classes from it at render time. Framework classes are never persisted.
 
 RDFa subject inheritance means inner elements without `@about` inherit the nearest ancestor's subject. Extracted triples form a proper RDF graph:
@@ -141,8 +162,8 @@ SELECT ?name WHERE { <alice/> foaf:name ?name }
 |---|---|
 | `ldh:XHTML` block type + `rdf:value rdf:XMLLiteral` | `ldh:content rdf:XMLLiteral` on the document resource (a `<div>` with XHTML+RDFa) |
 | `ldh:Object` wrapper + `rdf:value` indirection to typed resource | `@about` + `@typeof` directly on the XHTML element — no wrapper |
-| `[ a ldh:Object ; rdf:value ldh:ChildrenView ]` (where `ldh:ChildrenView a ldh:View`) | `<div about="ldh:ChildrenView" typeof="ldh:View">` |
-| `[ a ldh:Object ; rdf:value <c> ]` (where `<c> a ldh:ResultSetChart`) | `<div about="<c>" typeof="ldh:ResultSetChart">` |
+| `[ a ldh:Object ; rdf:value <v> ]` (where `<v>` is defined in this document) | `<div about="#v" typeof="ldh:View">` — a defined block, definition triples as `@property` children |
+| `[ a ldh:Object ; rdf:value <r> ]` (embed an existing external resource `<r>`) | `<div about="<r>"></div>` — an empty **reference block**; naming the resource is the reference, dereference-and-render |
 | `rdf:_1`, `rdf:_2`, ... flat sequence | DOM order + arbitrary nesting |
 | SPARQL CONSTRUCT templates (wiki approach) | XHTML+RDFa document IS the structure |
 | SPARQL UPDATE to reorder blocks | DOM manipulation + re-sync |
@@ -177,6 +198,18 @@ The `ldh:Block` mode dispatches to type-specific templates by matching on `@type
     <xsl:variable name="chart-type"
         select="*[@property = 'ldh:chartType']/@resource"/>
     <!-- logic migrated from client/block/chart.xsl -->
+</xsl:template>
+```
+
+A reference block has no `@typeof` to match on — it is matched structurally (an effectively-empty element whose `@about` names a different document than the page) and rendered by dereferencing:
+
+```xml
+<!-- Reference block: dereference @about, render the resource's description -->
+<xsl:template match="*[@about][empty(node())]
+        [substring-before(@about || '#', '#') ne $ldt:base]" mode="ldh:Block">
+    <!-- conneg GET on @about (Accept: application/rdf+xml), then render the
+         description - the resource-rendering logic from client/block/object.xsl,
+         minus the wrapper/rdf:value plumbing -->
 </xsl:template>
 ```
 
