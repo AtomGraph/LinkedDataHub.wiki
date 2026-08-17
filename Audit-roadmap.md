@@ -91,38 +91,38 @@ Solid has (1) without (3)/(4); agent frameworks have neither (1) nor (4); enterp
 
 ## Part 4 — Prioritized Recommendations
 
-> The former top P0 (client 5.x upgrade) is **done**. Remaining P0 is the open pen-test remediation.
+> The former top P0 (client 5.x upgrade) is **done**. The pen-test remediation shipped in **5.6.1** (Jul 2026); what remains of P0 is requesting the ROS retest, plus two deferred scraps (P0.4 `eval`, P0.5 unit test).
 
-### P0 — Security remediation (Unreleased security branch; closes open pen-test findings)
+### P0 — Security remediation (shipped in 5.6.1, Jul 2026; closes open pen-test findings)
 
 | # | Action | Effort | Status |
 |---|--------|--------|--------|
 | P0.1 | **XXE-harden XML parsing**: new `SecureXML` helper; `XSLTMasterUpdater` parses with DTDs/external entities disabled; `ldh:send-request` (`SendHTTPRequest`) parses external responses with secure processing + external entities off. Closes residual of **LNK-005** | S | ✅ done |
-| P0.2 | **Block loopback + wildcard in `URLValidator`**, check all resolved addresses (DNS-rebinding window narrowed). Closes residual of **LNK-003/LNK-009**; `URLValidatorTest` extended; `ALLOW_INTERNAL_URLS` kept as dev escape hatch | S–M | ✅ done |
+| P0.2 | **Block wildcard in `URLValidator`**, check all resolved addresses (DNS-rebinding window narrowed). Closes residual of **LNK-003/LNK-009**; `URLValidatorTest` extended; `ALLOW_INTERNAL_URLS` kept as dev escape hatch | S–M | ✅ done (revised scope) — the loopback block was reverted in the same PR (#320): LDH dereferences its own documents and WebIDs on the same origin, which is loopback in local/test deployments (every client-cert WebID in http-tests is a `https://localhost:4443/` URI), so blocking loopback 400'd all authenticated calls. Rationale documented at `URLValidator.java:62-64`; the LNK-009 target (fuseki-admin) is site-local, which stays blocked |
 | P0.3 | **Upgrade `java-jwt` 3.19.4 → 4.5.2**; fixed the one breaking call (`IDTokenFilterBase` `TokenExpiredException` now takes an `Instant`); added JWKS-based `JWTVerifierTest` (6 cases) | S–M | ✅ done |
 | P0.4 | Remove `eval` from `entrypoint.sh` | S | ⏸ deferred — needs container-startup testing; low/theoretical severity (not an ROS finding); the eval'd `*_PARAM` strings are script-constructed, not attacker-supplied. Guava → 33.6.0 already shipped in 5.6.0 |
 | P0.5 | **Document the `NoopHostnameVerifier` pinned-truststore invariant** at both socket-factory sites | S | ✅ done (comment). Truststore-pinning unit test deferred to **P1.1** — the god-class blocks a clean test seam |
-| — | *Request a retest from Radically Open Security once this branch ships (report recommends it).* | — | pending release |
+| — | *Request a retest from Radically Open Security once this branch ships (report recommends it).* | — | unblocked — remediation shipped in 5.6.1; retest can be requested now |
 
 ### P1 — Near-term wins (weeks)
 
-| # | Action | Effort |
-|---|--------|--------|
-| P1.1 | **Decompose `Application.java`**: extract `ApplicationConfig`, `HttpClientFactory`, `CacheRegistry`, XSLT setup; wire via Jersey `AbstractBinder`. Stage it (caches + client factory first) | L (staged) |
-| P1.2 | **Unit tests for auth + proxy decision logic** (`AuthorizationFilter`, WebID validation, JWT, proxy edge cases) | M |
-| P1.3 | **Configurable cache TTLs** (`Application.java:297`) following the v5.5.4 `CLIENT_*` env-var pattern | S |
-| P1.4 | **Real full-text search** behind the existing search modal: enable `jena-text` (Lucene) in the Fuseki assembler; index labels + `ldh:content`. Internal implementation detail — public SPARQL contract unchanged. (Wiki Roadmap item; supersedes the regex search) | M |
-| P1.5 | **Replace `/add`, `/transform`, `/generate` with client-orchestrated graph PATCH** (per the wiki proposal). *Double win:* eliminates the **LNK-002** server-side SSRF surface **and** collapses 3 endpoints into standard per-graph PATCH — squarely on the declarative/standards values. Bounded by SaxonJS XML-only parsing (RDF/XML or format-converting proxy); ship in the wiki's 4 steps (`/add` → `/transform` → `/generate` → cleanup) | M |
-| P1.6 | **`AGENTS.md` / machine-readable self-description** for LDH (conventions, PATCH write discipline, read-only SPARQL, auth), mirroring REST-VKG's per-service pattern. Cheapest multiplier for the whole agent story | S–M |
-| P1.7 | **Renovate/Dependabot + `dependency-check-maven`**; nginx `limit_req` on `/sparql`, auth, proxy paths (declarative, zero app code) | S |
-| P1.8 | **Mobile triage, not rewrite**: responsive override CSS for navbar/modals/forms. Defer Bootstrap 2→5 — the v6 track replaces the rendering layer anyway; don't pay twice | S–M |
-| P1.9 | **Batch operations UI**: multi-select in container List/Table → batch delete/move/type-assign as client-composed PATCH/DELETE. Directly relieves AutoGraph's curate-hundreds-of-imports pain | M |
+| # | Action | Effort | Status |
+|---|--------|--------|--------|
+| P1.1 | **Decompose `Application.java`**: extract `ApplicationConfig`, `HttpClientFactory`, `CacheRegistry`, XSLT setup; wire via Jersey `AbstractBinder`. Stage it (caches + client factory first) | L (staged) | open |
+| P1.2 | **Unit tests for auth + proxy decision logic** (`AuthorizationFilter`, WebID validation, JWT, proxy edge cases) | M | ✅ done — `AuthorizationFilterTest`, `ProxiedWebIDFilterTest`, `ProxyRequestFilterTest`, `JWTVerifierTest`, `URLValidatorTest`, `DocumentHierarchyGraphStoreImplTest` |
+| P1.3 | **Configurable cache TTLs** (`Application.java:297`) following the v5.5.4 `CLIENT_*` env-var pattern | S | ✅ done in 5.6.1 (#321) — `WEBID_CACHE_EXPIRATION` / `JWKS_CACHE_EXPIRATION` env vars |
+| P1.4 | **Real full-text search** behind the existing search modal: enable `jena-text` (Lucene) in the Fuseki assembler; index labels + `ldh:content`. Internal implementation detail — public SPARQL contract unchanged. (Wiki Roadmap item; supersedes the regex search) | M | open |
+| P1.5 | **Replace `/add`, `/transform`, `/generate` with client-orchestrated graph PATCH** (per the wiki proposal). *Double win:* eliminates the **LNK-002** server-side SSRF surface **and** collapses 3 endpoints into standard per-graph PATCH — squarely on the declarative/standards values. Bounded by SaxonJS XML-only parsing (RDF/XML or format-converting proxy); ship in the wiki's 4 steps (`/add` → `/transform` → `/generate` → cleanup) | M | ✅ done in 5.8.0 (#343, #347) — deviations: hybrid GSP POST/PUT through the `?uri=` proxy instead of PATCH-everywhere; `/transform` removed too (import-ontology transform runs client-side); `Add.java`/`Generate.java`/`Transform.java` deleted; plus inference-free ontology serving (#337) |
+| P1.6 | **`AGENTS.md` / machine-readable self-description** for LDH (conventions, PATCH write discipline, read-only SPARQL, auth), mirroring REST-VKG's per-service pattern. Cheapest multiplier for the whole agent story | S–M | ✅ done in 5.6.1 (#321) |
+| P1.7 | **Renovate/Dependabot + `dependency-check-maven`**; nginx `limit_req` on `/sparql`, auth, proxy paths (declarative, zero app code) | S | partial — Dependabot ✅ (#321); `dependency-check-maven` and nginx `limit_req` open |
+| P1.8 | **Mobile triage, not rewrite**: responsive override CSS for navbar/modals/forms. Defer Bootstrap 2→5 — the v6 track replaces the rendering layer anyway; don't pay twice | S–M | open |
+| P1.9 | **Batch operations UI**: multi-select in container List/Table → batch delete/move/type-assign as client-composed PATCH/DELETE. Directly relieves AutoGraph's curate-hundreds-of-imports pain | M | open |
 
 ### P2 — Strategic, standalone LDH (months)
 
 | # | Action | Effort |
 |---|--------|--------|
-| P2.1 | **v6: XHTML+RDFa as canonical format** (per the wiki spec — `ldh:content` `rdf:XMLLiteral`, RDFa→SPARQL-UPDATE index, CSS from `@typeof` via `ldh:FrameworkClass` mode, `xsl/ldh/` replacing `bs2:`). Ship in the spec's **Phases A–E** (A: uncomment `@typeof`/add `@property`, non-breaking → B: `XHTMLRDFaReader` for `application/xhtml+xml` → C: `ldh:FrameworkClass` client-side → D: RDFa-Editor integration → E: framework-agnostic `xsl/ldh/`, remove Bootstrap + v5 migration XSLT). Fold in the `../RDFa-Editor` sibling as the editing surface. Gate with http-tests asserting round-trip graph equivalence. **Open items to decide** (spec omits): transitional back-compat, IXSL client-side perf, home for non-RDFa-expressible system metadata | L (multi-quarter) |
+| P2.1 | **v6: XHTML+RDFa as canonical format** (per the wiki spec — `ldh:content` `rdf:XMLLiteral`, RDFa→SPARQL-UPDATE index, CSS from `@typeof` via `ldh:FrameworkClass` mode, `xsl/ldh/` replacing `bs2:`). Ship in the spec's **Phases A–E** (A: uncomment `@typeof`/add `@property`, non-breaking → B: `XHTMLRDFaReader` for `application/xhtml+xml` → C: `ldh:FrameworkClass` client-side → D: RDFa-Editor integration → E: framework-agnostic `xsl/ldh/`, remove Bootstrap + v5 migration XSLT). Fold in the `../RDFa-Editor` sibling as the editing surface. Gate with http-tests asserting round-trip graph equivalence. **Open items to decide** (spec omits): transitional back-compat, IXSL client-side perf, home for non-RDFa-expressible system metadata. **Status:** Phase D component underway — the RDFa editor replaced WYMEditor as the `rdf:XMLLiteral` editing surface in 5.7.0 (#336) | L (multi-quarter) |
 | P2.2 | **Git-backed graph versioning + Memento** (per the wiki Implementation Plan): `VersioningFilter` (async, post-response) → `GraphVersioningService` (fixed 4-thread pool, N-Triples serialization, per-path SHA conflict detection) → lightweight Jersey `GitHubClient` (4 endpoints, no new deps) → Memento `TimeGate`/`TimeMap`. Config via `doap:GitRepository` in `system.trig`; token from `GITHUB_TOKEN` env, never RDF. Closes history + undo + audit gaps. Wiki effort: **~2 wks MVP, 6–7 wks full**. Pairs naturally with P2.1 (git-versioning XHTML) | L |
 | P2.3 | **PROV-O sidecar emission on writes** (server-side response filter → per-dataspace provenance graph; agent WebID, timestamp, method, git SHA from P2.2). Server-side = every client gets provenance free. Per-dataspace opt-in via settings | M |
 | P2.4 | **History/provenance UI**: per-document History tab (Memento timemap → diff), per-block "who/when/from-what". After P2.2/P2.3 | M |
@@ -154,10 +154,12 @@ Items not already covered above (P1.5 = uniformity convergence; I2 = identity gr
 ### Overall sequencing
 
 ```
-Now:            P0.1–P0.5 (close open pen-test findings) → retest
-This quarter:   P1.1 / P1.2 / P1.5 / P1.6  +  D3 demo (agentic portals — near-zero new code)
+Shipped:        P0.1–P0.5 (5.6.1) · P1.2 / P1.3 / P1.6 (5.6.1) · P1.5 (5.8.0)
+Now:            ROS retest (unblocked) · P1.4 / P1.9 / P1.8 / P1.7 remainder · P1.1 staged
+                +  D3 demo (agentic portals — near-zero new code)
 Next 2 qtrs:    P2.2 + P2.3  ∥  I1 / I2   → D2 launch (MCP-native memory)
-Background arc: P2.1 (v6 XHTML+RDFa, Phases A–E) — absorbs Bootstrap debt as generated CSS
+Background arc: P2.1 (v6 XHTML+RDFa, Phases A–E) — absorbs Bootstrap debt as generated CSS;
+                Phase D component underway (RDFa editor since 5.7.0)
 Then:           I3 / I4 / I5 → D1 as a nameable product (personal dataspace)
 Federation arc: F2 done → F1 with I2 → F4 with the proxy redesign → F3 / F5 opportunistic
 ```
