@@ -1,7 +1,7 @@
 # GitHub-Based Versioning Implementation Plan for LinkedDataHub
 
-**Version:** 1.2
-**Date:** 2026-01-07
+**Version:** 1.3
+**Date:** 2026-08-17
 **Author:** Implementation Plan (AI-assisted)
 
 ---
@@ -16,6 +16,28 @@ This document outlines the implementation plan for adding GitHub-based RDF graph
 - ✅ Best-effort versioning (degrades gracefully if GitHub unavailable)
 - ✅ Basic versioning first, Memento protocol in phase 2
 - ✅ Custom Jersey-based GitHub client (no external dependencies)
+- ✅ **v1.3:** Reconcile semantics — the async task re-reads the graph from the store and mirrors it into the repo
+- ✅ **v1.3:** Per-graph commit serialization; sorted N-Triples output
+- ✅ **v1.3:** Per-dataspace token in `secrets/credentials.trig`; `?version=` retrieval moved into the MVP
+
+---
+
+## Revisions in v1.3
+
+The v1.2 plan referenced a `resource/Graph.java` that no longer exists; all document writes now route through `DocumentHierarchyGraphStoreImpl` (via `Dispatcher`'s `{path: .*}` catch-all). Mapping the design onto the current codebase produced the following revisions:
+
+1. **Reconcile semantics replace model-threading.** v1.2 passed the written `Model` from the write path to the filter via a request property. Verified against current code: the post-write model is never available in the request context — `POST`/`PATCH` return 204 with a null entity, PUT-update returns the *pre-update* model, `PATCH` (`application/sparql-update`) never has a full model, `DELETE` discards its precondition read. Instead, the async task's unit of work is *"make the repo file match store state for graph X"*: it re-reads the named graph at execution time via `system.getServiceContext(service).getGraphStoreClient().getModel(uri)` (thread-safe) and commits that; `NotFoundException` → delete the file. This makes `PUT`/`POST`/`PATCH`/`DELETE`/multipart uniform, captures server-stamped triples (`dct:modified`, skolemized bnodes), makes retries idempotent, and coalesces rapid writes. No write-path changes needed (v1.2 §1.8 dropped).
+2. **Per-graph commit serialization.** Tasks for the same graph path chain sequentially (`ConcurrentHashMap<String, CompletableFuture<Void>>` compose) instead of racing on a flat pool — two concurrent tasks for one path would race GitHub's SHA optimistic lock (409s) and could commit out of order.
+3. **External-edit detection dropped (v1.2 Phase 2.1).** The in-memory SHA cache duplicated GitHub's own SHA-required PUT (the real optimistic lock) and had an admitted cold-start hole. Instead: fetch a fresh file SHA per commit, log a drift warning when it differs from the last SHA we wrote, last-writer-wins. Webhook-based repo→LDH sync (Future Enhancements) is the real answer to external edits.
+4. **Retry queue simplified (v1.2 Phase 2.2).** Under reconcile semantics a failed commit has no payload to persist — retrying means re-running the snapshot. The persistent queue collapses into a set of dirty paths with backoff; a startup/periodic reconciliation sweep (store↔repo diff) covers cold start and missed commits.
+5. **Sorted N-Triples output.** Jena's triple iteration order is nondeterministic; unsorted output makes every commit a full-file rewrite and git diffs useless. Lines are sorted before committing; bnodes are already skolemized on the LDH write path, so output is fully deterministic.
+6. **Raw media type for reads.** `getFileAtCommit` sends `Accept: application/vnd.github.raw+json` — avoids the Contents API's 1MB JSON limit and the Base64 decode entirely.
+7. **Commit author = agent WebID.** The Contents API `author` field carries the authenticated agent's WebID as the author name (message stays `<METHOD> <graph-uri>`), so `git log` itself is the audit trail.
+8. **Token in `secrets/credentials.trig`, per dataspace.** The repo resource gets `a:authToken "ghp_…"` in `secrets/credentials.trig`, which the entrypoint already merges into the context dataset alongside SPARQL service credentials (same mechanism as `select-root-services.rq`'s `a:authUser`/`a:authPwd`/`a:authToken`). Different dataspaces can version to different repos with different tokens; nothing lands in the process table. (v1.2's `GITHUB_TOKEN` env var remains a possible fallback.)
+9. **Hostname-verified HTTP client required.** All four existing Jersey clients use `NoopHostnameVerifier`, and the Docker entrypoint imports the JDK's public-CA `cacerts` into the client truststore — so calling `api.github.com` through them would accept any valid public-CA cert for *any* hostname. The GitHub client uses a new factory with the default hostname verifier and the JVM default `SSLContext`.
+10. **The original resource is its own TimeGate (Phase 3).** RFC 7089 pattern 1.1 — no separate `/timegate` endpoint (v1.2 §3.2 dropped); fits LDH's document-URI-is-the-graph-name identity. `?version=<commit-sha>` is the URI-M shape.
+11. **ETag discipline.** Store ETags stay on current representations (they drive the existing `If-Match`/412 optimistic concurrency); `"git-blob-<sha>"` ETags appear only on `?version=` memento responses, which are immutable (`Cache-Control: public, max-age=31536000, immutable`). Varnish's default hash includes the query string, so memento responses cache as distinct objects with zero VCL changes; `Accept-Datetime` (Phase 3) will additionally need `Vary: Accept-Datetime` or VCL hashing, and the Memento `Link` headers must survive `ResponseHeadersFilter`'s single-header comma-join (Saxon-JS workaround) — `datetime="…"` values contain commas.
+12. **Filter fire conditions tightened.** The response filter fires only when the method is `POST`/`PUT`/`PATCH`/`DELETE` **and** the status family is 2xx (excludes the PUT 308 trailing-slash redirect and all 4xx) **and** the request is not a proxy request (`AC.uri` request property absent) **and** the matched resource is the document GSP class (excludes `/sparql`, `/settings`, `/access`, sign-up, packages) **and** the matched application has versioning configured. Agent WebID and graph URI are captured on the filter thread (`SecurityContext` is unusable off-thread).
 
 ---
 
@@ -104,18 +126,17 @@ This document outlines the implementation plan for adding GitHub-based RDF graph
 
 ### Data Flow
 
-**Graph Modification (PUT/POST/PATCH/DELETE):**
-1. Request → `Graph.java` → GraphStoreClient → Fuseki (write to triplestore)
-2. Response → `VersioningFilter` (intercepts)
-3. Filter checks if dataspace has versioning enabled
-4. If enabled: Submit async task to `GraphVersioningService`
-5. Service: Serialize Model → N-Triples → GitHub commit
-6. Return `HTTP 200`/`201` (doesn't wait for GitHub)
+**Graph Modification (PUT/POST/PATCH/DELETE) — v1.3 reconcile flow:**
+1. Request → `DocumentHierarchyGraphStoreImpl` → GraphStoreClient → Fuseki (write to triplestore)
+2. Response → `VersioningFilter` (2xx write, non-proxy, versioning-enabled app — see revision 12)
+3. Filter captures graph URI + agent WebID on the request thread, submits a reconcile task
+4. Response returns immediately (doesn't wait for GitHub)
+5. Task (per-path serialized): re-read graph from Fuseki → sorted N-Triples → GitHub commit; graph gone → delete file
 
 **Historical Retrieval (GET with `?version=sha`):**
-1. Request → `Graph.java` detects version parameter
-2. Call `GraphVersioningService.getVersionAtCommit()`
-3. Fetch from GitHub → Parse N-Triples → Return Model
+1. Request → `DocumentHierarchyGraphStoreImpl.get()` override detects the `version` parameter
+2. Call `GraphVersioningService.getGraphAtCommit()`
+3. Fetch from GitHub (raw media type) → Parse N-Triples → Return Model with `Memento-Datetime`, `ETag "git-blob-<sha>"`, immutable `Cache-Control`
 
 ---
 
@@ -185,24 +206,19 @@ public static final Property pathPrefix = property("pathPrefix"); // For doap:Gi
     lapp:pathPrefix "graphs" .
 ```
 
-**GitHub Token Configuration:**
+**GitHub Token Configuration (v1.3):**
 
-Since tokens shouldn't be in RDF, use one of:
+The token lives in `secrets/credentials.trig` as `a:authToken` on the repository resource — the same Docker-secret mechanism the entrypoint already merges into the context dataset for SPARQL service credentials (`entrypoint.sh` merges `$CREDENTIALS_DATASET` when `/run/secrets/credentials` exists; `select-root-services.rq` already handles `a:authToken`):
 
-**Option A: Environment Variable (recommended)**
-```bash
-export GITHUB_TOKEN="ghp_xxxxxxxxxxxxx"
-```
-
-**Option B: Java System Property**
-```bash
--Dgithub.token=ghp_xxxxxxxxxxxxx
-```
-
-**Option C: Encrypted in RDF (advanced)**
 ```turtle
-lapp:versioningToken "encrypted:base64encodedvalue"
+@prefix a: <https://w3id.org/atomgraph/core#> .
+
+<urn:linkeddatahub:versioning/graphs-repo> {
+    <urn:linkeddatahub:versioning/graphs-repo> a:authToken "ghp_xxxxxxxxxxxxx" .
+}
 ```
+
+Per-dataspace by construction: each app's repository resource carries its own token; nothing appears in the process table or `docker inspect`. A `GITHUB_TOKEN` env var remains a possible global fallback.
 
 **Effort:** 1 hour (documentation)
 
@@ -733,11 +749,11 @@ public class VersioningFilter implements ContainerResponseFilter {
 
 ---
 
-### 1.7 Dependency Injection Registration
+### 1.7 Dependency Injection Registration — REVISED in v1.3
 
-**File:** `src/main/java/com/atomgraph/linkeddatahub/Application.java`
+> **v1.3:** the service is built in the `Application` constructor next to the existing `serviceContextMap` block (iterate `lapp:versioningRepository` statements over the context union model; per app, parse `doap:location`, read `lapp:branch`/`lapp:pathPrefix`/`a:authToken`, build a `GitHubClient`), and the singleton is bound the same way `system` itself is. The `bindFactory` token sketch below is obsolete — the token comes from the merged context dataset (see §1.3), not from the environment. Executor shutdown follows the `EMailListener` pattern (`ServletContextListener` in `web.xml`; the codebase uses no `@PreDestroy`).
 
-Add to the HK2 binder configuration:
+Original sketch:
 
 ```java
 // In Application.java constructor, add to AbstractBinder:
@@ -772,20 +788,11 @@ bindFactory(new Factory<String>() {
 
 ---
 
-### 1.8 Modify Graph.java to Pass Model
+### 1.8 ~~Modify Graph.java to Pass Model~~ — DROPPED in v1.3
 
-**File:** `src/main/java/com/atomgraph/linkeddatahub/resource/Graph.java`
+Superseded by reconcile semantics (revision 1): the async task re-reads the graph from the store, so no write-path changes are needed at all. (`resource/Graph.java` no longer exists; the write path is `DocumentHierarchyGraphStoreImpl`.)
 
-Add model to request attributes after successful operations:
-
-```java
-// In put() method, after model is persisted:
-getUriInfo().getRequestContext().setProperty("ldh.graph.model", model);
-
-// Similarly in post() and patch() methods
-```
-
-**Effort:** 2 hours
+**Effort:** 0 hours
 
 ---
 
@@ -795,7 +802,9 @@ getUriInfo().getRequestContext().setProperty("ldh.graph.model", model);
 
 ## Phase 2: Production Features (~38 hours)
 
-### 2.1 External Edit Detection (Conflict Detection)
+### 2.1 External Edit Detection (Conflict Detection) — DROPPED in v1.3
+
+> **Superseded** (revision 3): the SHA cache below duplicates GitHub's own SHA-required PUT and has a cold-start hole. v1.3 fetches a fresh SHA per commit, logs a drift warning, and applies last-writer-wins; webhook sync is the real fix for external edits. The original section is retained for the record.
 
 **Objective:** Detect when GitHub files have been manually edited outside of LinkedDataHub, causing drift from Fuseki state.
 
@@ -905,23 +914,19 @@ public class VersionConflictException extends RuntimeException {
 
 ---
 
-### 2.2 Retry Queue for Failed Commits
+### 2.2 Retry Queue for Failed Commits — SIMPLIFIED in v1.3
 
-**File:** `src/main/java/com/atomgraph/linkeddatahub/server/service/VersioningRetryQueue.java`
+> **Superseded** (revision 4): under reconcile semantics a failed commit has no payload to replay — retrying re-runs the snapshot. The persistent queue reduces to a dirty-path set with exponential backoff, plus an optional startup/periodic reconciliation sweep (store↔repo diff) covering cold start and missed commits.
 
-- Persistent queue (file-based or database)
-- Exponential backoff retry logic
-- Health check endpoint
-
-**Effort:** 10 hours
+**Effort:** 4 hours
 
 ---
 
-### 2.3 Historical Version Retrieval via Query Parameter
+### 2.3 Historical Version Retrieval via Query Parameter — MOVED INTO MVP in v1.3
 
-**File:** `src/main/java/com/atomgraph/linkeddatahub/resource/Graph.java`
+> **v1.3:** this ships with Phase 1 (the capture-only MVP is not verifiable end-to-end without a read side). Implemented as a `@GET` override on `DocumentHierarchyGraphStoreImpl` (the established shadow pattern — GET is currently inherited from Core `DirectGraphStoreImpl`); param absent → `super.get(…)` unchanged. ACL needs no extra work: authorization keys off `getAbsolutePath()`, so `?version=` responses inherit the live document's ACLs; the query string never leaks into the graph name; Varnish caches versions as distinct immutable objects with zero VCL changes.
 
-Modify GET method:
+Original sketch (against the long-gone `Graph.java`):
 
 ```java
 @GET
@@ -1000,25 +1005,11 @@ if (request.getMethod().equals("GET") && hasAcceptDatetime(request)) {
 
 ---
 
-### 3.2 TimeGate Endpoint
+### 3.2 TimeGate — original resource acts as its own TimeGate (revised in v1.3)
 
-**File:** `src/main/java/com/atomgraph/linkeddatahub/resource/TimeGate.java`
+No separate `/timegate` endpoint (revision 10). Per RFC 7089 pattern 1.1, the original resource handles `Accept-Datetime` itself: resolve the closest commit ≤ datetime for the graph's file and respond `302 Found` with `Location: <original>?version=<sha>` (the URI-M), plus `Vary: accept-datetime`. Caching prerequisite: `Vary: Accept-Datetime` or VCL hashing in `varnish-frontend` (no handling exists today).
 
-```java
-@Path("timegate")
-public class TimeGate {
-
-    @GET
-    @Path("{path: .*}")
-    public Response timeGate(@PathParam("path") String path,
-                             @HeaderParam("Accept-Datetime") String acceptDatetime) {
-        // Find memento closest to datetime
-        // Return 302 redirect to memento URI
-    }
-}
-```
-
-**Effort:** 8 hours
+**Effort:** 4 hours
 
 ---
 
@@ -1039,15 +1030,20 @@ List all versions in `application/link-format`:
 
 ### 3.4 Complete Memento Headers
 
-Add to all responses:
+Add to responses (v1.3 — see revision 11 for the ETag split):
 
 ```
-Link: <original-uri>; rel="original"
-Link: <timegate-uri>; rel="timegate"
+# on the original resource (also its own TimeGate):
+Link: <original-uri>; rel="original timegate"
 Link: <timemap-uri>; rel="timemap"
+
+# on memento (?version=) responses only:
+Link: <original-uri>; rel="original timegate"
 Memento-Datetime: Mon, 01 Jan 2024 12:00:00 GMT
 ETag: "git-blob-<sha>"
 ```
+
+Store ETags stay on current representations — they drive the existing `If-Match`/412 optimistic-concurrency mechanism. Implementation caveat: these `Link` values must survive `ResponseHeadersFilter`'s single-header comma-join (Saxon-JS workaround); Memento `datetime="…"` parameters contain commas inside quotes, so the join/split round-trip needs a test.
 
 **Effort:** 7 hours
 
@@ -1407,6 +1403,7 @@ Beyond the initial implementation:
 **Status:** Ready for Implementation
 
 **Changelog:**
+- v1.3: Mapped onto the post-P1.5 codebase (`DocumentHierarchyGraphStoreImpl`; `resource/Graph.java` is gone). Reconcile semantics replace model-threading (§1.8 dropped); per-graph commit serialization; external-edit detection dropped (§2.1) and retry queue simplified (§2.2); sorted N-Triples; raw-media reads; commit author = agent WebID; per-dataspace token via `secrets/credentials.trig`; hostname-verified HTTP client (existing clients are Noop-verified against a public-CA truststore); `?version=` retrieval moved into the MVP (§2.3); original resource as its own TimeGate (§3.2); ETag discipline split between store ETags and git-blob ETags (§3.4). See "Revisions in v1.3".
 - v1.2: Added DOAP vocabulary for repository configuration; added conflict detection (Phase 2.1); renumbered Phase 2 items
 - v1.1: Replaced kohsuke GitHub library with custom Jersey client; updated to use existing dependencies
 - v1.0: Initial implementation plan
