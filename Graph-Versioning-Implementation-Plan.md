@@ -1,7 +1,7 @@
 # GitHub-Based Versioning Implementation Plan for LinkedDataHub
 
-**Version:** 1.3
-**Date:** 2026-08-17
+**Version:** 1.4
+**Date:** 2026-08-18
 **Author:** Implementation Plan (AI-assisted)
 
 ---
@@ -36,7 +36,7 @@ The v1.2 plan referenced a `resource/Graph.java` that no longer exists; all docu
 8. **Token in `secrets/credentials.trig`, per dataspace.** The repo resource gets `a:authToken "ghp_…"` in `secrets/credentials.trig`, which the entrypoint already merges into the context dataset alongside SPARQL service credentials (same mechanism as `select-root-services.rq`'s `a:authUser`/`a:authPwd`/`a:authToken`). Different dataspaces can version to different repos with different tokens; nothing lands in the process table. (v1.2's `GITHUB_TOKEN` env var remains a possible fallback.)
 9. **Hostname-verified HTTP client required.** All four existing Jersey clients use `NoopHostnameVerifier`, and the Docker entrypoint imports the JDK's public-CA `cacerts` into the client truststore — so calling `api.github.com` through them would accept any valid public-CA cert for *any* hostname. The GitHub client uses a new factory with the default hostname verifier and the JVM default `SSLContext`.
 10. **The original resource is its own TimeGate (Phase 3).** RFC 7089 pattern 1.1 — no separate `/timegate` endpoint (v1.2 §3.2 dropped); fits LDH's document-URI-is-the-graph-name identity. `?version=<commit-sha>` is the URI-M shape.
-11. **ETag discipline.** Store ETags stay on current representations (they drive the existing `If-Match`/412 optimistic concurrency); `"git-blob-<sha>"` ETags appear only on `?version=` memento responses, which are immutable (`Cache-Control: public, max-age=31536000, immutable`). Varnish's default hash includes the query string, so memento responses cache as distinct objects with zero VCL changes; `Accept-Datetime` (Phase 3) will additionally need `Vary: Accept-Datetime` or VCL hashing, and the Memento `Link` headers must survive `ResponseHeadersFilter`'s single-header comma-join (Saxon-JS workaround) — `datetime="…"` values contain commas.
+11. **ETag discipline.** Store ETags stay on current representations (they drive the existing `If-Match`/412 optimistic concurrency); bare-commit-SHA ETags appear only on `?version=` memento responses (pure hex, so the HTML writer's per-agent ETag perturbation still parses them; `?version=` accepts hex commit SHAs only — movable refs must not be served as immutable), which are immutable (`Cache-Control: public, max-age=31536000, immutable`). Varnish's default hash includes the query string, so memento responses cache as distinct objects with zero VCL changes; `Accept-Datetime` (Phase 3) will additionally need `Vary: Accept-Datetime` or VCL hashing, and the Memento `Link` headers must survive `ResponseHeadersFilter`'s single-header comma-join (Saxon-JS workaround) — `datetime="…"` values contain commas.
 12. **Filter fire conditions tightened.** The response filter fires only when the method is `POST`/`PUT`/`PATCH`/`DELETE` **and** the status family is 2xx (excludes the PUT 308 trailing-slash redirect and all 4xx) **and** the request is not a proxy request (`AC.uri` request property absent) **and** the matched resource is the document GSP class (excludes `/sparql`, `/settings`, `/access`, sign-up, packages) **and** the matched application has versioning configured. Agent WebID and graph URI are captured on the filter thread (`SecurityContext` is unusable off-thread).
 
 ---
@@ -136,7 +136,7 @@ The v1.2 plan referenced a `resource/Graph.java` that no longer exists; all docu
 **Historical Retrieval (GET with `?version=sha`):**
 1. Request → `DocumentHierarchyGraphStoreImpl.get()` override detects the `version` parameter
 2. Call `GraphVersioningService.getGraphAtCommit()`
-3. Fetch from GitHub (raw media type) → Parse N-Triples → Return Model with `Memento-Datetime`, `ETag "git-blob-<sha>"`, immutable `Cache-Control`
+3. Fetch from GitHub (raw media type) → Parse N-Triples → Return Model with `Memento-Datetime`, `ETag` (the bare commit SHA), immutable `Cache-Control`
 
 ---
 
@@ -157,20 +157,23 @@ No changes needed. All required dependencies already present:
 
 ### 1.2 RDF Vocabulary Extension
 
-**File:** `src/main/java/com/atomgraph/linkeddatahub/vocabulary/LAPP.java`
+**Files:** `src/main/java/com/atomgraph/linkeddatahub/vocabulary/LAPP.java`, `src/main/java/com/atomgraph/linkeddatahub/vocabulary/GitHub.java`
 
-Add versioning-related properties:
+The application-level link lives in the apps vocabulary; the repository-level properties live in a GitHub service vocabulary (`https://w3id.org/atomgraph/linkeddatahub/services/github#`, mirroring the Google/ORCID service vocabularies):
 
 ```java
-public static final Property versioningRepository = property("versioningRepository");
-public static final Property branch = property("branch");         // For doap:GitRepository
-public static final Property pathPrefix = property("pathPrefix"); // For doap:GitRepository
+// LAPP.java
+public static final Property versioningRepository = m_model.createObjectProperty( NS + "versioningRepository" );
+
+// GitHub.java
+public static final Property branch = m_model.createDataProperty( NS + "branch" );
+public static final Property pathPrefix = m_model.createDataProperty( NS + "pathPrefix" );
 ```
 
 **Design Decision:**
 - Use `doap:GitRepository` for repository metadata (DOAP vocabulary at `http://usefulinc.com/ns/doap#`)
 - Application links to repository via `lapp:versioningRepository` property
-- Repository has standard `doap:location` plus custom `lapp:branch` and `lapp:pathPrefix`
+- Repository has standard `doap:location` plus `github:branch` and `github:pathPrefix` from the GitHub service vocabulary (`https://w3id.org/atomgraph/linkeddatahub/services/github#`, following the Google/ORCID service vocabulary pattern)
 - Benefits: Standard vocabulary, reusable repository resources, cleaner RDF structure
 
 **Effort:** 1 hour
@@ -185,6 +188,7 @@ public static final Property pathPrefix = property("pathPrefix"); // For doap:Gi
 
 ```turtle
 @prefix doap: <http://usefulinc.com/ns/doap#> .
+@prefix github: <https://w3id.org/atomgraph/linkeddatahub/services/github#> .
 
 <urn:linkeddatahub:apps/end-user> a lapp:Application, lapp:EndUserApplication ;
     dct:title "LinkedDataHub" ;
@@ -202,8 +206,8 @@ public static final Property pathPrefix = property("pathPrefix"); // For doap:Gi
 # Separate repository resource using DOAP vocabulary
 <urn:linkeddatahub:versioning/graphs-repo> a doap:GitRepository ;
     doap:location <https://github.com/AtomGraph/ldh-graphs> ;
-    lapp:branch "main" ;
-    lapp:pathPrefix "graphs" .
+    github:branch "main" ;
+    github:pathPrefix "graphs" .
 ```
 
 **GitHub Token Configuration (v1.3):**
@@ -751,7 +755,7 @@ public class VersioningFilter implements ContainerResponseFilter {
 
 ### 1.7 Dependency Injection Registration — REVISED in v1.3
 
-> **v1.3:** the service is built in the `Application` constructor next to the existing `serviceContextMap` block (iterate `lapp:versioningRepository` statements over the context union model; per app, parse `doap:location`, read `lapp:branch`/`lapp:pathPrefix`/`a:authToken`, build a `GitHubClient`), and the singleton is bound the same way `system` itself is. The `bindFactory` token sketch below is obsolete — the token comes from the merged context dataset (see §1.3), not from the environment. Executor shutdown follows the `EMailListener` pattern (`ServletContextListener` in `web.xml`; the codebase uses no `@PreDestroy`).
+> **v1.3:** the service is built in the `Application` constructor next to the existing `serviceContextMap` block (iterate `lapp:versioningRepository` statements over the context union model; per app, parse `doap:location`, read `github:branch`/`github:pathPrefix`/`a:authToken`, build a `GitHubClient`), and the singleton is bound the same way `system` itself is. The `bindFactory` token sketch below is obsolete — the token comes from the merged context dataset (see §1.3), not from the environment. Executor shutdown follows the `EMailListener` pattern (`ServletContextListener` in `web.xml`; the codebase uses no `@PreDestroy`).
 
 Original sketch:
 
@@ -889,8 +893,8 @@ public class VersionConflictException extends RuntimeException {
 ```turtle
 <urn:linkeddatahub:versioning/graphs-repo> a doap:GitRepository ;
     doap:location <https://github.com/AtomGraph/ldh-graphs> ;
-    lapp:branch "main" ;
-    lapp:pathPrefix "graphs" ;
+    github:branch "main" ;
+    github:pathPrefix "graphs" ;
     lapp:overwriteOnConflict false .  # Default: abort on conflict
 ```
 
@@ -1040,7 +1044,7 @@ Link: <timemap-uri>; rel="timemap"
 # on memento (?version=) responses only:
 Link: <original-uri>; rel="original timegate"
 Memento-Datetime: Mon, 01 Jan 2024 12:00:00 GMT
-ETag: "git-blob-<sha>"
+ETag: "<commit-sha>"
 ```
 
 Store ETags stay on current representations — they drive the existing `If-Match`/412 optimistic-concurrency mechanism. Implementation caveat: these `Link` values must survive `ResponseHeadersFilter`'s single-header comma-join (Saxon-JS workaround); Memento `datetime="…"` parameters contain commas inside quotes, so the join/split round-trip needs a test.
@@ -1063,6 +1067,7 @@ Store ETags stay on current representations — they drive the existing `If-Matc
 @prefix dct: <http://purl.org/dc/terms/> .
 @prefix ldt: <https://www.w3.org/ns/ldt#> .
 @prefix doap: <http://usefulinc.com/ns/doap#> .
+@prefix github: <https://w3id.org/atomgraph/linkeddatahub/services/github#> .
 
 <urn:linkeddatahub:apps/end-user> a lapp:Application, lapp:EndUserApplication ;
     dct:title "LinkedDataHub" ;
@@ -1076,8 +1081,8 @@ Store ETags stay on current representations — they drive the existing `If-Matc
 # Separate repository resource using DOAP vocabulary
 <urn:linkeddatahub:versioning/graphs-repo> a doap:GitRepository ;
     doap:location <https://github.com/AtomGraph/ldh-production-graphs> ;
-    lapp:branch "main" ;
-    lapp:pathPrefix "graphs" .
+    github:branch "main" ;
+    github:pathPrefix "graphs" .
 
 # Admin app typically has versioning disabled
 <urn:linkeddatahub:apps/admin> a lapp:Application, lapp:AdminApplication ;
@@ -1400,9 +1405,10 @@ Beyond the initial implementation:
 
 **Document Version:** 1.2
 **Last Updated:** 2026-01-07
-**Status:** Ready for Implementation
+**Status:** Implemented — shipped in 5.9.0 (#350): Phase 1 capture, `?version=` retrieval, Memento TimeMap (`?timemap`) + history UI; read-only snapshot enforcement. Remaining: `Accept-Datetime` negotiation and link-format TimeMaps (Phase 3), retry/reconciliation sweep (Phase 2)
 
 **Changelog:**
+- v1.4: Implemented and shipped in 5.9.0. Final vocabulary: `github:branch`/`github:pathPrefix` in the GitHub service namespace (`services/github#`), `lapp:versioningRepository` stays in LAPP. `?version=` restricted to hex commit SHAs; its ETag is the bare commit SHA. Snapshot views are read-only (acl:Read-only Link headers, writes rejected with 405). History UI: timestamp link opens a Memento TimeMap modal; snapshot pages render fully via query-param threading in the CSR pipeline.
 - v1.3: Mapped onto the post-P1.5 codebase (`DocumentHierarchyGraphStoreImpl`; `resource/Graph.java` is gone). Reconcile semantics replace model-threading (§1.8 dropped); per-graph commit serialization; external-edit detection dropped (§2.1) and retry queue simplified (§2.2); sorted N-Triples; raw-media reads; commit author = agent WebID; per-dataspace token via `secrets/credentials.trig`; hostname-verified HTTP client (existing clients are Noop-verified against a public-CA truststore); `?version=` retrieval moved into the MVP (§2.3); original resource as its own TimeGate (§3.2); ETag discipline split between store ETags and git-blob ETags (§3.4). See "Revisions in v1.3".
 - v1.2: Added DOAP vocabulary for repository configuration; added conflict detection (Phase 2.1); renumbered Phase 2 items
 - v1.1: Replaced kohsuke GitHub library with custom Jersey client; updated to use existing dependencies
