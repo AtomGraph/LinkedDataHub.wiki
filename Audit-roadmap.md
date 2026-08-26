@@ -26,7 +26,7 @@ The wiki's **Penetration test report** (Radically Open Security, Oct 2025, targe
 | LNK-003 | SSRF via `?uri=` fetching arbitrary URLs | Elevated | **Partially fixed.** `URLValidator` blocks link-local/site-local; DNS-rebinding residual remains → **P0.2** |
 | LNK-009 | SSRF → admin Fuseki (`fuseki-admin:3030`), ACL bypass | Elevated | **Direct path closed** (site-local now blocked) but **loopback is deliberately NOT blocked** (`URLValidator.java:58,81`) → **P0.2** |
 | LNK-004 | SSRF via unverified `On-Behalf-Of` header | Low | **Fixed.** `URLValidator.validate()` now called on the On-Behalf-Of URI in `WebIDFilter` |
-| LNK-002 | SSRF in admin `/transform` (`dct:source`, `spin:query`) | Low | **Open.** `Transform.java`/`Add.java`/`Generate.java` still fetch server-side → closed by the PATCH refactor (**P1.5**) |
+| LNK-002 | SSRF in admin `/transform` (`dct:source`, `spin:query`) | Low | **Fixed in 5.8.0.** `Transform.java`/`Add.java`/`Generate.java` are deleted — the flows are client-orchestrated over GSP, so the server-side fetch surface is gone (**P1.5**). The CSV/RDF import path still fetches server-side; SSRF-validating it is unmerged work (`ft-imports-ssrf-validation`) |
 
 ### Other audit findings (severity order)
 
@@ -54,7 +54,7 @@ Uniquely coherent data-driven model (document = named graph; apps/UI/ontologies/
 
 ### Weak
 - **Bootstrap 2.3.2 (2013)** — biggest UX liability. Viewport meta *is* present (`layout.xsl:296`) but the fixed grid means no real mobile experience. (The v6 track dissolves this — see P2.1.)
-- **No versioning/history/undo/audit** — one root cause, three user-facing gaps (wiki has a full spec — P2.2).
+- ~~**No versioning/history/undo/audit**~~ — **closed as of 5.9.2** (P2.2/P2.4): git-backed versioning, RFC 7089 retrieval, history modal with diffs, restore-to-version. Audit attribution below the document level still depends on P2.3.
 - **Search is label/regex-only** — no full-text over document body (wiki Roadmap flags this too — P1.4).
 - No batch operations, provenance UI, event/notification layer, or machine-readable agent capability description.
 - 47.5k lines of XSLT in 39 files (`view.xsl` 2,327; `modal.xsl` 1,861; `form.xsl` 1,746) — some generic, belongs upstream in Web-Client.
@@ -123,9 +123,9 @@ Solid has (1) without (3)/(4); agent frameworks have neither (1) nor (4); enterp
 | # | Action | Effort |
 |---|--------|--------|
 | P2.1 | **v6: XHTML+RDFa as canonical format** (per the wiki spec — `ldh:content` `rdf:XMLLiteral`, RDFa→SPARQL-UPDATE index, CSS from `@typeof` via `ldh:FrameworkClass` mode, `xsl/ldh/` replacing `bs2:`). Ship in the spec's **Phases A–E** (A: uncomment `@typeof`/add `@property`, non-breaking → B: `XHTMLRDFaReader` for `application/xhtml+xml` → C: `ldh:FrameworkClass` client-side → D: RDFa-Editor integration → E: framework-agnostic `xsl/ldh/`, remove Bootstrap + v5 migration XSLT). Fold in the `../RDFa-Editor` sibling as the editing surface. Gate with http-tests asserting round-trip graph equivalence. **Open items to decide** (spec omits): transitional back-compat, IXSL client-side perf, home for non-RDFa-expressible system metadata. **Status:** Phase D component underway — the RDFa editor replaced WYMEditor as the `rdf:XMLLiteral` editing surface in 5.7.0 (#336) | L (multi-quarter) |
-| P2.2 | **Git-backed graph versioning + Memento** (per the wiki Implementation Plan): `VersioningFilter` (async, post-response) → `GraphVersioningService` (fixed 4-thread pool, N-Triples serialization, per-path SHA conflict detection) → lightweight Jersey `GitHubClient` (4 endpoints, no new deps) → Memento `TimeGate`/`TimeMap`. Config via `doap:GitRepository` in `system.trig`; token from `GITHUB_TOKEN` env, never RDF. Closes history + undo + audit gaps. Wiki effort: **~2 wks MVP, 6–7 wks full**. Pairs naturally with P2.1 (git-versioning XHTML). **Status:** MVP shipped in 5.9.0 (#350) — capture (WebID-authored sorted N-Triples commits), `?version=` retrieval, Memento TimeMap (`?timemap`) + history modal, read-only snapshot enforcement; remaining: `Accept-Datetime`/link-format TimeMap (Phase 3), retry/reconciliation sweep, diffs, restore | L |
+| P2.2 | **Git-backed graph versioning + Memento** (per the wiki Implementation Plan): `VersioningFilter` (async, post-response) → `GraphVersioningService` (fixed 4-thread pool, N-Triples serialization, per-path SHA conflict detection) → lightweight Jersey `GitHubClient` (4 endpoints, no new deps) → Memento `TimeGate`/`TimeMap`. Config via `doap:GitRepository` in `system.trig`; token from `GITHUB_TOKEN` env, never RDF. Closes history + undo + audit gaps. Wiki effort: **~2 wks MVP, 6–7 wks full**. Pairs naturally with P2.1 (git-versioning XHTML). **Status:** ✅ done bar the retry sweep. MVP shipped in 5.9.0 (#350) — capture, `?version=` retrieval, `?timemap`, history modal, read-only snapshot enforcement. 5.9.2 completed Phase 3 and the undo gap: RFC 7089 conformance (#364) — `?timegate` `Accept-Datetime` negotiation, `application/link-format` TimeMaps, IANA relation types, paged commit history — plus version diffs rendered on the document page (#365) and restore-to-version (#367). Deviation: TimeMaps are described with **PROV-O**, not the Memento namespace, which has no published vocabulary. **Remaining:** retry/reconciliation sweep (write-side 409s on the branch-head lock; `ft-github-409-retry` unmerged) | L |
 | P2.3 | **PROV-O sidecar emission on writes** (server-side response filter → per-dataspace provenance graph; agent WebID, timestamp, method, git SHA from P2.2). Server-side = every client gets provenance free. Per-dataspace opt-in via settings | M |
-| P2.4 | **History/provenance UI**: per-document History tab (Memento timemap → diff), per-block "who/when/from-what". After P2.2/P2.3 | M |
+| P2.4 | **History/provenance UI**: per-document History tab (Memento timemap → diff), per-block "who/when/from-what". After P2.2/P2.3. **Status:** history-side ✅ done in 5.9.2 — the modal lists versions with agent attribution, From/To selection renders the diff on the document page (block borders, marked property values, stacked XHTML), and Restore acts per row. **Remaining:** per-block "who/when/from-what" attribution, which needs P2.3's provenance sidecar | M |
 | P2.5 | **Vector retrieval as a SPARQL SERVICE**: finish `../RdfVectorIndex` as a standalone endpoint federated via `SERVICE` — completes hybrid retrieval (structural + `text:query` + vector) without touching LDH's endpoint contract | M–L |
 | P2.6 | **Upstream generic XSLT to Web-Client 5.x** (now unblocked by the client upgrade); keep LDH's XSLT strictly domain-specific | L (incremental) |
 
@@ -155,13 +155,15 @@ Items not already covered above (P1.5 = uniformity convergence; I2 = identity gr
 
 ```
 Shipped:        P0.1–P0.5 (5.6.1) · P1.2 / P1.3 / P1.6 (5.6.1) · P1.5 (5.8.0) · P2.2 MVP (5.9.0)
-Now:            ROS retest (unblocked) · P1.4 / P1.9 / P1.8 / P1.7 remainder · P1.1 staged
-                +  D3 demo (agentic portals — near-zero new code)
-Next 2 qtrs:    P2.2 + P2.3  ∥  I1 / I2   → D2 launch (MCP-native memory)
+                P2.2 full + P2.4 history side (5.9.2: RFC 7089, diffs, restore) · packages (5.9.2)
+Now:            ROS retest (unblocked) · P2.2 retry sweep · P1.4 / P1.9 / P1.8 / P1.7 remainder
+                · P1.1 staged  +  D3 demo (agentic portals — near-zero new code)
+Next 2 qtrs:    P2.3 → P2.4 per-block attribution  ∥  I1 / I2   → D2 launch (MCP-native memory)
 Background arc: P2.1 (v6 XHTML+RDFa, Phases A–E) — absorbs Bootstrap debt as generated CSS;
                 Phase D component underway (RDFa editor since 5.7.0)
 Then:           I3 / I4 / I5 → D1 as a nameable product (personal dataspace)
-Federation arc: F2 done → F1 with I2 → F4 with the proxy redesign → F3 / F5 opportunistic
+Federation arc: F2 done · cross-instance write shipped (5.9.2, #360) → F1 with I2
+                → F4 with the proxy redesign → F3 / F5 opportunistic
 ```
 
 ---
