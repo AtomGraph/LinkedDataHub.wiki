@@ -50,7 +50,7 @@ The wiki's **Penetration test report** (Radically Open Security, Oct 2025, targe
 ## Part 2 — Product Features & UX Evaluation
 
 ### Strong
-Uniquely coherent data-driven model (document = named graph; apps/UI/ontologies/ACLs all RDF; SPIN constructors + SHACL forms; multi-dataspace via subdomains; Linked Data proxy with client-side rendering). Rich view modes (List/Table/Grid/Chart/Map/3D Graph), CSV/RDF imports, HTML+JSON-LD scraping, content-addressed uploads, saved SPARQL queries, package system, WebID + OAuth2 + ORCID auth, 24 CLI scripts. The shared XSLT 3.0 SSR/CSR pipeline via Saxon-JS is genuinely differentiated.
+Uniquely coherent data-driven model (document = named graph; apps/UI/ontologies/ACLs all RDF; SPIN constructors + SHACL forms; multi-dataspace via subdomains; Linked Data proxy with client-side rendering). Rich view modes (List/Table/Grid/Chart/Map/3D Graph), CSV/RDF imports, HTML+JSON-LD scraping, content-addressed uploads, saved SPARQL queries, package system, WebID + OAuth2 + ORCID auth, and the `ldh` CLI over the whole HTTP API (P1.10, superseding the 24 `bin/` scripts). The shared XSLT 3.0 SSR/CSR pipeline via Saxon-JS is genuinely differentiated.
 
 ### Weak
 - **Bootstrap 2.3.2 (2013)** — biggest UX liability. Viewport meta *is* present (`layout.xsl:296`) but the fixed grid means no real mobile experience. (The v6 track dissolves this — see P2.1.)
@@ -117,6 +117,7 @@ Solid has (1) without (3)/(4); agent frameworks have neither (1) nor (4); enterp
 | P1.7 | **Renovate/Dependabot + `dependency-check-maven`**; nginx `limit_req` on `/sparql`, auth, proxy paths (declarative, zero app code) | S | partial — Dependabot ✅ (#321); nginx `limit_req` ✅ (inline config in `docker-compose.yml`: `linked_data`/`static_files` zones, 429, RFC 1918 exemption); `dependency-check-maven` open |
 | P1.8 | **Mobile triage, not rewrite**: responsive override CSS for navbar/modals/forms. Defer Bootstrap 2→5 — the v6 track replaces the rendering layer anyway; don't pay twice | S–M | open |
 | P1.9 | **Batch operations UI**: multi-select in container List/Table → batch delete/move/type-assign as client-composed PATCH/DELETE. Directly relieves AutoGraph's curate-hundreds-of-imports pain | M | open |
+| P1.10 | **`ldh` CLI over the HTTP API** — a typed, installable client replacing the 24 `bin/` shell scripts (curl + bash + `xmllint`/`turtle` dependencies, no test coverage of their own). Second half of the P1.6 multiplier: `AGENTS.md` tells an agent the conventions, the CLI gives it a stable surface to act through | M | ✅ done in 5.9.2 — picocli/Jena, one command per script with the same option names, `bin/` subdirectories as nested subcommand groups, PKCS12 WebID auth, shaded jar. Stdout carries only a created document's URL so commands compose. http-tests build their fixtures with it — 260 invocations of 19 commands per CI run, making the suite its end-to-end coverage; 63 unit tests besides. `bin/` HTTP scripts deprecated, certificate/WebID tooling retained |
 
 ### P2 — Strategic, standalone LDH (months)
 
@@ -156,6 +157,7 @@ Items not already covered above (P1.5 = uniformity convergence; I2 = identity gr
 ```
 Shipped:        P0.1–P0.5 (5.6.1) · P1.2 / P1.3 / P1.6 (5.6.1) · P1.5 (5.8.0) · P2.2 MVP (5.9.0)
                 P2.2 full + P2.4 history side (5.9.2: RFC 7089, diffs, restore) · packages (5.9.2)
+                P1.10 ldh CLI (5.9.2) — completes the P1.6 agent-surface pair
 Now:            ROS retest (unblocked) · P2.2 retry sweep · P1.4 / P1.9 / P1.8 / P1.7 remainder
                 · P1.1 staged  +  D3 demo (agentic portals — near-zero new code)
 Next 2 qtrs:    P2.3 → P2.4 per-block attribution  ∥  I1 / I2   → D2 launch (MCP-native memory)

@@ -60,6 +60,10 @@ Here are the features we're planning for LinkedDataHub, in a decreasing priority
 - [x]  Support for [packages](https://github.com/AtomGraph/LinkedDataHub-Apps/pull/29) that combine RDF ontology and XSLT stylesheet
 
     Shipped in 5.9.2 (#361) as a declarative mechanism: an application imports a package with a single `<app> ldh:import <package-uri>` triple in its dataspace settings, and the package's `ldt:ontology` joins the ontology imports closure while its `ac:stylesheet` is composed into the application stylesheet in memory at compile time. Nothing is copied into the webapp
+- [x]  Command line interface for the HTTP API
+
+    Shipped in 5.9.2 as `ldh` (`cli/`) — a picocli/Jena port of the `bin/` shell scripts, one command per script with the same option names and `bin/` subdirectories as nested subcommand groups. Authenticates with the PKCS12 WebID keystore; a created document's URL is the only thing on stdout, so commands compose in pipelines. The http-tests suite builds its fixtures with it (260 invocations of 19 commands per CI run), which is also its end-to-end coverage. The `bin/` HTTP scripts are deprecated; the certificate and WebID tooling there is not
+
 - [ ]  Vocabulary editor modes
     - [ ]  OWL ontology editor
     - [ ]  SKOS taxonomy editor
