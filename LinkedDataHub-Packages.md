@@ -1,268 +1,165 @@
-Packages provide vocabulary support with custom ontologies and XSLT templates for rendering specific RDF vocabularies.
+Packages add vocabulary support to an application: an RDF ontology (constructors, constraints, property views) and an XSLT stylesheet (custom rendering templates) that a dataspace imports as a unit.
 
-> **Version:** Packages were introduced in LinkedDataHub 5.2.
+> **Version:** Packages were introduced experimentally in 5.2 as a file-installation mechanism. Since **5.10.0** they are fully declarative: importing a package is a single `<app> ldh:import <package-uri>` triple, nothing is copied into the webapp, and no restart is required. The 5.2-era `packages/install`/`packages/uninstall` endpoints, `bin/admin/packages/` scripts and master-stylesheet file rewriting were removed in 5.10.0. Packages installed with earlier releases were webapp-file mutations and do not carry over — re-declare them with `ldh:import`.
 
-## Package Structure
+## Package structure
 
-Each package consists of:
+A package is a directory of two files, published as Linked Data:
 
 ```
 packages/<package-name>/
-├── ns.ttl         # Ontology with property views (ldh:view/ldh:inverseView)
+├── ns.ttl         # ontology: constructors, constraints, property views
 └── layout.xsl     # XSLT stylesheet with custom templates
 ```
 
-Package metadata is Linked Data that resolves from the package URI (e.g., `https://packages.linkeddatahub.com/skos/#this`).
+Neither file is required on its own — a package can be ontology-only or stylesheet-only. What makes them a package is the description that points at them.
 
-### Example: SKOS Package
+## Package description
 
-```
-packages/skos/
-├── ns.ttl         # SKOS vocabulary with ldh:view attachments to properties
-└── layout.xsl     # XSLT templates for SKOS concepts, schemes, collections
-```
+The description resolves from the package URI and carries, using standard properties:
 
-Metadata for this package resolves from `https://packages.linkeddatahub.com/skos/#this`.
+- `rdf:type lapp:Package` — required; the description is rejected otherwise
+- `ldt:ontology` — the package ontology URI
+- `ac:stylesheet` — the package stylesheet URL
+- `dct:title`, `dct:description`, `dct:creator` — displayed in the package catalog
 
-## How Packages Work
-
-### 1. Package Metadata
-
-Package metadata resolves as Linked Data from the package URI using standard LinkedDataHub properties:
+The SKOS package, abridged (relative URIs resolve against the registry location, e.g. `https://packages.linkeddatahub.com/skos/`):
 
 ```turtle
 @prefix lapp: <https://w3id.org/atomgraph/linkeddatahub/apps#> .
 @prefix ldt:  <https://www.w3.org/ns/ldt#> .
 @prefix ac:   <https://w3id.org/atomgraph/client#> .
+@prefix dct:  <http://purl.org/dc/terms/> .
 
-<https://packages.linkeddatahub.com/skos/#this> a lapp:Package ;
-    rdfs:label "SKOS Package" ;
-    dct:description "SKOS vocabulary support with custom templates" ;
-    ldt:ontology <https://raw.githubusercontent.com/AtomGraph/LinkedDataHub-Apps/master/packages/skos/ns.ttl#> ;
-    ac:stylesheet <https://raw.githubusercontent.com/AtomGraph/LinkedDataHub-Apps/master/packages/skos/layout.xsl> .
+<#this> a lapp:Package ;
+    dct:title "SKOS Package" ;
+    dct:description "Provides SKOS (Simple Knowledge Organization System) vocabulary support with custom templates for concept hierarchies, schemes, and collections." ;
+    dct:creator <https://atomgraph.com/#company> ;
+    ldt:ontology <ns/> ;
+    ac:stylesheet <https://raw.githubusercontent.com/AtomGraph/LinkedDataHub-Apps/refs/heads/develop/packages/skos/layout.xsl> .
 ```
 
-**Note**: Uses standard `ldt:ontology` and `ac:stylesheet` properties instead of inventing new ones.
+The description document itself is a regular LinkedDataHub document (`dh:Container` with `foaf:primaryTopic <#this>`), so the registry is browsable as Linked Data.
 
-### 2. Ontology (`ns.ttl`)
+## Package components
 
-Contains two layers:
+### Ontology (`ns.ttl`)
 
-**A. Vocabulary Import**
+The package ontology typically contains three layers:
 
-Imports the external vocabulary using `owl:imports`:
+**Vocabulary import** — pulls in the external vocabulary with `owl:imports`:
 
 ```turtle
-<https://raw.githubusercontent.com/AtomGraph/LinkedDataHub-Apps/master/packages/skos/ns.ttl#> a owl:Ontology ;
+: a owl:Ontology ;
     owl:imports <http://www.w3.org/2004/02/skos/core> .
 ```
 
-**B. Property Views (ldh:view/ldh:inverseView)**
-
-SPARQL-based views attached to properties from the imported vocabulary:
+**Constructors and constraints** — SPIN constructors drive the instance creation forms, SPIN constraints validate instances:
 
 ```turtle
-skos:narrower ldh:view ns:NarrowerConcepts .
-
-ns:NarrowerConcepts a ldh:View ;
-    dct:title "Narrower concepts" ;
-    spin:query ns:SelectNarrowerConcepts .
-
-ns:SelectNarrowerConcepts a sp:Select ;
-    sp:text """
-    SELECT DISTINCT ?narrower
-    WHERE { GRAPH ?graph { $about skos:narrower ?narrower } }
-    ORDER BY ?narrower
-    """ .
+skos:Concept spin:constructor :ConceptConstructor ;
+    spin:constraint :MissingPrefLabel .
 ```
 
-Use `ldh:view` for forward relationships (resource has property) or `ldh:inverseView` for inverse relationships (other resources point to this resource via property).
+**Property views** — SPARQL-based views attached to properties, rendered as result blocks on resources that use them. `ldh:view` covers forward relationships (the resource has the property), `ldh:inverseView` inverse ones (other resources point at this resource via the property):
 
-### 3. XSLT Stylesheet (`layout.xsl`)
+```turtle
+skos:narrower ldh:view :NarrowerConcepts .
 
-XSLT templates using system modes to override default rendering:
+:NarrowerConcepts a ldh:View ;
+    dct:title "Narrower concepts" ;
+    spin:query :SelectNarrowerConcepts .
+```
+
+### Stylesheet (`layout.xsl`)
+
+The package stylesheet imports the system layout through the static `$ldh:base` parameter (which the platform sets on the XSLT compiler) and overrides system template modes:
 
 ```xsl
-<!-- Hide properties from default property list -->
-<xsl:template match="skos:narrower | skos:broader" mode="bs2:PropertyList"/>
+<xsl:param name="ldh:base" as="xs:anyURI" static="yes"/>
 
-<!-- Override XHTML head elements -->
-<xsl:template match="*" mode="xhtml:Style">
-    <!-- Custom styles -->
+<xsl:import _href="{resolve-uri('static/com/atomgraph/linkeddatahub/xsl/layout.xsl', $ldh:base)}"/>
+
+<!-- inject the package's own theme on top of the system stylesheets -->
+<xsl:template match="rdf:RDF | srx:sparql" mode="ac:Stylesheets">
+    <xsl:apply-imports/>
+    <link href="..." rel="stylesheet" type="text/css"/>
 </xsl:template>
+
+<!-- the hierarchy predicates render as the concept tree, not as statement rows -->
+<xsl:template match="skos:narrower | skos:broader | skos:related | skos:member" mode="ac:PropertyEditor"/>
 ```
 
-Available system modes include `bs2:*` (Bootstrap 2.3.2 components), `xhtml:*` (XHTML elements), and others.
+The system modes are `ac:*` (design-system components and shared surfaces), `ldh:*` (LDH-owned components) and `xhtml:*` (childless element primitives).
 
-## Installing Packages
+> **Mode vocabulary is version-coupled.** A package stylesheet overrides platform templates, so it is written against the platform's mode vocabulary. Version 6.0.0 removed Bootstrap 2.3.2 and the `bs2:` mode namespace along with it. A package written against `bs2:` modes still compiles — the overrides simply never match, and the package silently stops affecting rendering. Packages targeting 6.0.0 and later use `ac:`/`ldh:`/`xhtml:`.
 
-### Method 1: CLI Script
+## Importing a package
+
+The `<app> ldh:import <package-uri>` triple in the dataspace settings is the installation. It can be declared two ways:
+
+- **permanently** in `config/dataspaces.trig`, applied on restart
+- **live** via `PATCH /settings` (SPARQL Update against the dataspace description), effective on the next request
+
+### CLI
 
 ```bash
-install-package.sh \
-  -b https://localhost:4443/ \
-  -f ssl/owner/cert.pem \
-  -p Password \
-  --package https://packages.linkeddatahub.com/skos/#this
+ldh packages list
+# available	https://packages.linkeddatahub.com/skos/#this	SKOS Package
+
+ldh packages add --package https://packages.linkeddatahub.com/skos/#this
+ldh packages remove --package https://packages.linkeddatahub.com/skos/#this
 ```
 
-### Method 2: From Application Install Script
+`packages list` reads the registry catalog through the Linked Data proxy and marks each package `installed` or `available`, one tab-separated `state / URI / title` line per package, so the listing pipes:
 
 ```bash
-# In LinkedDataHub-Apps/demo/skos/install.sh
-install-package.sh \
-  -b "$base" \
-  -f "$cert_pem_file" \
-  -p "$cert_password" \
-  --package "https://packages.linkeddatahub.com/skos/#this"
+ldh packages list | grep ^available | cut -f2
 ```
 
-## Prerequisites
+`packages add` and `packages remove` write the `ldh:import` declaration through `PATCH /settings`; `remove` is idempotent. The registry defaults to `https://packages.linkeddatahub.com/` and `--registry` overrides it.
 
-Before installing packages, **master stylesheets** must exist in the webapp directory:
+### UI
 
-- `/static/xsl/layout.xsl` - End-user application master stylesheet
-- `/static/xsl/admin/layout.xsl` - Admin application master stylesheet
+The application settings modal lists the available packages with a per-row Installed checkbox; the form's single Save submits settings and package imports as one `PATCH` through `/settings`.
 
-Default templates are provided at:
+## How it works at runtime
 
-```
-src/main/webapp/static/xsl/layout.xsl
-src/main/webapp/static/xsl/admin/layout.xsl
-```
+**Resolution.** The package description is resolved from the package URI: bundled descriptions are read from the classpath through the graph repository, remote ones are dereferenced over HTTP after URL validation. A description that cannot be resolved, or whose resource lacks the `lapp:Package` type, is skipped.
 
-These files should be deployed with the application. End-user stylesheet contains:
+**Ontology composition.** The package ontology joins the application ontology's `owl:imports` closure automatically, derived from the `ldh:import` declarations at ontology-load time. Nothing is persisted — the `ldh:import` triples remain the single source of truth, so removing one cleanly removes the package's ontology on the next reload. A package ontology that fails to load is skipped, so a broken package cannot take the application ontology down. A `/settings` `PATCH` evicts the assembled closure and the affected caches, so installs and uninstalls take effect on the next request.
 
-```xml
-<?xml version="1.0" encoding="UTF-8"?>
-<xsl:stylesheet version="3.0"
-    xmlns:xsl="http://www.w3.org/1999/XSL/Transform"
-    xmlns:xs="http://www.w3.org/2001/XMLSchema"
-    exclude-result-prefixes="xs">
+**Stylesheet composition.** The application stylesheet is composed with the package stylesheets in memory at XSLT compile time, per dataspace. An `xsl:import` element per package stylesheet is appended after the last existing import, which places packages above the system layers and below the application stylesheet's own declarations in import precedence — a package can override any system template while the application keeps the last word. The compiled executable is cached under a key derived from the stylesheet URI and the sorted package URIs, so a changed import set compiles fresh on the next request. If the composed stylesheet fails to compile (e.g. a package stylesheet URL cannot be loaded), the application stylesheet alone is used as a fallback.
 
-    <!-- System stylesheet (lowest priority) -->
-    <xsl:import href="../com/atomgraph/linkeddatahub/xsl/bootstrap/2.3.2/layout.xsl"/>
+**Server-side rendering only.** The client-side SEF is generated at build time and carries no package imports, so package rendering rules currently apply to server-rendered responses. On the initial page load the client keeps the server-rendered body instead of re-rendering over it, which preserves the package's output.
 
-    <!-- Package stylesheets will be added here by InstallPackage endpoint -->
+## Available packages
 
-</xsl:stylesheet>
-```
+The package catalog is data at the registry URI `https://packages.linkeddatahub.com/`. Until the registry is live, a bundled one-entry copy listing the [SKOS package](https://github.com/AtomGraph/LinkedDataHub-Apps/tree/develop/packages/skos) is served through the Linked Data proxy's mapped-URI resolution. Package sources live in the [LinkedDataHub-Apps](https://github.com/AtomGraph/LinkedDataHub-Apps/tree/develop/packages) repository.
 
-## What Installation Does
+## Creating a package
 
-When you install a package, the system:
+1. Write the ontology (`ns.ttl`): `owl:imports` of the vocabulary, SPIN constructors/constraints, `ldh:view`/`ldh:inverseView` property views
+2. Write the stylesheet (`layout.xsl`): import the system layout via `$ldh:base`, override system modes (`ac:*`, `ldh:*`, `xhtml:*`)
+3. Publish the package description with `rdf:type lapp:Package`, `ldt:ontology` and `ac:stylesheet`, at a URI the target instances can dereference
+4. Import it with `ldh packages add --package <uri>` (or the settings modal)
 
-1. **Fetches package metadata** from the package URI
-2. **Hashes the package ontology URI** using SHA-1 to create a unique document slug
-3. **Downloads package ontology** (`ns.ttl`) and PUTs it as a document to `${admin_base}ontologies/{hash}/` where `{hash}` is the SHA-1 hash of the ontology URI
-4. **Adds owl:imports** from the namespace ontology to the package ontology in the namespace graph (`${admin_base}ontologies/namespace/`)
-5. **Clears and reloads** the namespace ontology from cache to pick up the new imports
-6. **Downloads package stylesheet** (`layout.xsl`) and saves it to `/static/{package-path}/layout.xsl` where `{package-path}` is derived from the package URI (e.g., `com/linkeddatahub/packages/skos/` for `https://packages.linkeddatahub.com/skos/`)
-7. **Updates master stylesheet** at `/static/xsl/layout.xsl` by adding import:
-   ```xml
-   <xsl:import href="../com/atomgraph/linkeddatahub/xsl/bootstrap/2.3.2/layout.xsl"/>  <!-- System -->
-   <xsl:import href="../com/linkeddatahub/packages/skos/layout.xsl"/>  <!-- Package (added) -->
-   ```
-8. **Adds import to application** (TODO - currently manual): `<app> ldh:import <package-uri>`
+## Trust model and further development
 
-**Note**: The master stylesheet must already exist or installation will fail with `InternalServerErrorException`.
+Importing a package means executing the package author's code: the stylesheet runs server-side in the platform's XSLT processor, and the ontology's SPARQL executes against the application's endpoint. Import packages only from authors you trust, the same way you would install a server-side dependency.
 
-**Important**: After installing or uninstalling a package, you must restart the Docker service for XSLT stylesheet changes to take effect:
+Open work, roughly in priority order:
 
-```bash
-docker-compose restart linkeddatahub
-```
+- **Integrity pinning.** `ldh:import <package-uri>` is a mutable reference — the description and the stylesheet are re-fetched on cache misses and restarts, with no version, hash or signature, so the referenced content can change after review. Pinning content at import time (recording a hash, or vendoring the ontology and stylesheet into the application's own storage) would close the gap and remove the runtime dependency on the package host.
+- **Execution containment.** The composed stylesheet should run under a hardened XSLT configuration: URI schemes restricted for `doc()`/`document()`/`unparsed-text()`, secondary result documents rejected, and the transitive stylesheet fetches (the `ac:stylesheet` URL and its nested imports) subjected to the same URL validation as the package URI.
+- **Client-side delivery.** Applying package templates in the browser requires per-dataspace SEF compilation and serving; it also extends the trust question to every visitor's session and needs its own design pass.
+- **Transitive imports.** A package declaring `ldh:import` of another package is modeled but not yet resolved — only the application's direct imports are composed.
+- **Registry.** Making `https://packages.linkeddatahub.com/` live, with curation and eventually signing.
 
-Do not use `--force-recreate` as that would overwrite the stylesheet file changes.
+## Vocabulary reference
 
-## Architecture
-
-### Installation-Time vs Runtime
-
-Packages use **installation-time composition**, NOT runtime composition:
-
-- ✅ Package content is integrated during installation (via JAX-RS endpoints)
-- ✅ Ontology and XSLT are pre-composed before being loaded
-- ✅ No runtime overhead
-- ❌ No dynamic package loading at request time
-
-### JAX-RS Endpoints
-
-**On the admin application**
-
-- **POST `/packages/install`** - Installs a package
-  - Parameter: `package-uri` (form-urlencoded)
-  - Requires owner/admin authentication
-  - Delegates authenticated agent credentials for PUT requests
-
-- **POST `/packages/uninstall`** - Uninstalls a package
-  - Parameter: `package-uri` (form-urlencoded)
-  - Requires owner/admin authentication
-
-### File System Structure
-
-After installing the SKOS package:
-
-```
-webapp/
-├── static/
-│   ├── com/
-│   │   └── linkeddatahub/
-│   │       └── packages/
-│   │           └── skos/
-│   │               └── layout.xsl          # Package stylesheet
-│   └── xsl/
-│       ├── layout.xsl                      # End-user master stylesheet
-│       └── admin/
-│           └── layout.xsl                  # Admin master stylesheet
-```
-
-### SPARQL Data Structure
-
-```turtle
-# In admin SPARQL endpoint at <${admin_base}ontologies/{hash}/>
-# Package ontology stored as a document where {hash} is SHA-1 of ontology URI
-<https://raw.githubusercontent.com/AtomGraph/LinkedDataHub-Apps/master/packages/skos/ns.ttl#> a owl:Ontology ;
-    # ... package ontology content ...
-
-# In admin SPARQL endpoint (namespace graph at <${admin_base}ontologies/namespace/>)
-# Namespace ontology imports package ontology
-<https://localhost:4443/ns#> a owl:Ontology ;
-    owl:imports <https://raw.githubusercontent.com/AtomGraph/LinkedDataHub-Apps/master/packages/skos/ns.ttl#> .
-
-# In system.trig (application config)
-<urn:linkeddatahub:apps/end-user> a lapp:EndUserApplication ;
-    ldt:ontology <https://localhost:4443/ns#> ;
-    ac:stylesheet <static/xsl/layout.xsl> ;  # Master stylesheet
-```
-
-## Available Packages
-
-List of available packages can be found in the [LinkedDataHub-Apps](https://github.com/AtomGraph/LinkedDataHub-Apps/tree/develop/packages) repository.
-
-## Creating New Packages
-
-1. Create directory: `packages/<name>/`
-2. Write `ns.ttl` with vocabulary and property views (using `ldh:view` or `ldh:inverseView`)
-3. Write `layout.xsl` with XSLT templates (using system modes like `bs2:*`, `xhtml:*`, etc.)
-4. Publish package metadata as Linked Data at `https://packages.linkeddatahub.com/<name>/#this`
-5. Ensure the metadata contains `ldt:ontology` and `ac:stylesheet` properties pointing to the package resources
-
-## Vocabulary Reference
-
-### LAPP Vocabulary (`https://w3id.org/atomgraph/linkeddatahub/apps#`)
-
-- `lapp:Package` - Package class
-
-### Standard Properties (Reused)
-
-- `ldt:ontology` - Points to package ontology URI (from LDT vocabulary)
-- `ac:stylesheet` - Points to package stylesheet URI (from AtomGraph Client vocabulary)
-
-## Notes
-
-- Packages are **declarative only** (RDF + XSLT, no Java code)
-- Package ontologies use `owl:imports` (handled automatically by Jena)
-- Package stylesheets use `xsl:import` (handled by master stylesheet generation)
-- Property views (`ldh:view`/`ldh:inverseView`) are separate from XSLT overrides
-- Both mechanisms work independently and complement each other
+- `lapp:Package` (`https://w3id.org/atomgraph/linkeddatahub/apps#`) — package class
+- `ldh:import` (`https://w3id.org/atomgraph/linkeddatahub#`) — application (or package) imports a package
+- `ldt:ontology` — package ontology URI (reused from LDT)
+- `ac:stylesheet` — package stylesheet URL (reused from AtomGraph Client)
+- `ldh:view` / `ldh:inverseView` — property views

@@ -1,12 +1,14 @@
 Here are the features we're planning for LinkedDataHub, in a decreasing priority order. Feedback is welcome.
 - [x]  OpenID Connect-based login (with GitHub/Twitter/Google etc.)
-    - [ ]  API-level support with [refresh tokens](https://auth0.com/docs/tokens/refresh-tokens)
+    - [x]  API-level support with [refresh tokens](https://auth0.com/docs/tokens/refresh-tokens)
+
+        An expired ID token is refreshed server-side against the provider's token endpoint (`grant_type=refresh_token`) and the new token is set back on the cookie
 
 - [x]  Decentralized use cases
     - [x]  Saving a local copy of a remote document 
     - [x]  Editing documents in a remote LDH app
 
-        Shipped in 5.9.2. Edit affordances track the active pane's forwarded `acl:mode` links, and the write leg is a graph-scoped SPARQL Update `PATCH` through the proxy under an `If-Match` precondition evaluated at the origin (`http-tests/federation/`)
+        Shipped in 5.10.0. Edit affordances track the active pane's forwarded `acl:mode` links, and the write leg is a graph-scoped SPARQL Update `PATCH` through the proxy under an `If-Match` precondition evaluated at the origin (`http-tests/federation/`)
 
 - [x]  Inline RDF editing
 
@@ -24,6 +26,8 @@ Here are the features we're planning for LinkedDataHub, in a decreasing priority
     
     JSON-LD with [schema.org](http://schema.org) metadata embedded in HTML (requires some kind of mapping if data is not using schema.org)
 
+    The document's RDF is already embedded as a JSON-LD `<script>` in the HTML head (structured data); what remains open is the mapping to schema.org terms for data that does not use them
+
 - [x]  Ontology import that generates constructors for classes
 
     Currently exists in experimental form
@@ -35,6 +39,9 @@ Here are the features we're planning for LinkedDataHub, in a decreasing priority
 - [x]  Date/time picker widget
 
 - [ ] Get rid of the server-side Linked Data proxy
+
+    Rendering of proxied resources has moved client-side: browser (`Accept: text/html`) requests bypass the proxy and get the application shell, and Saxon-JS renders from a second RDF-typed request. The proxy remains as the same-origin fetch channel because most sources do not send CORS headers
+
     - [ ]  Load RDF data from remote sources client-side (this will make sources that do not send CORS headers inaccessible)
     - [ ]  Re-serialize RDF to RDF/XML (accepted by the XSLT stylesheets) client-side
 
@@ -59,10 +66,16 @@ Here are the features we're planning for LinkedDataHub, in a decreasing priority
     - [ ]  Editing RDF in graph mode
 - [x]  Support for [packages](https://github.com/AtomGraph/LinkedDataHub-Apps/pull/29) that combine RDF ontology and XSLT stylesheet
 
-    Shipped in 5.9.2 (#361) as a declarative mechanism: an application imports a package with a single `<app> ldh:import <package-uri>` triple in its dataspace settings, and the package's `ldt:ontology` joins the ontology imports closure while its `ac:stylesheet` is composed into the application stylesheet in memory at compile time. Nothing is copied into the webapp
+    Shipped in 5.10.0 (#361) as a declarative mechanism: an application imports a package with a single `<app> ldh:import <package-uri>` triple in its dataspace settings, and the package's `ldt:ontology` joins the ontology imports closure while its `ac:stylesheet` is composed into the application stylesheet in memory at compile time. Nothing is copied into the webapp. See [LinkedDataHub Packages](LinkedDataHub-Packages)
+
+    - [ ]  Package integrity: `ldh:import` is a mutable reference re-resolved at compile time — pin content at import time (hash or vendored copy) so it cannot change after review
+    - [ ]  Contain package stylesheet execution: restrict URI schemes and result documents in the XSLT configuration, and URL-validate the transitive stylesheet fetches like the package URI already is
+    - [ ]  Apply package stylesheets client-side (the SEF is generated at build time without package imports, so package rendering rules are server-side only)
+    - [ ]  Resolve transitive `ldh:import` between packages (modeled but not composed)
+    - [ ]  Make the package registry at `https://packages.linkeddatahub.com/` live (a bundled one-entry catalog stands in for it), with curation and eventually signing
 - [x]  Command line interface for the HTTP API
 
-    Shipped in 5.9.2 as `ldh` (`cli/`) — a picocli/Jena port of the `bin/` shell scripts, one command per script with the same option names and `bin/` subdirectories as nested subcommand groups. Authenticates with the PKCS12 WebID keystore; a created document's URL is the only thing on stdout, so commands compose in pipelines. The http-tests suite builds its fixtures with it (260 invocations of 19 commands per CI run), which is also its end-to-end coverage. The `bin/` HTTP scripts are deprecated; the certificate and WebID tooling there is not
+    Shipped in 5.10.0 as `ldh` (`cli/`) — a picocli/Jena port of the `bin/` shell scripts, one command per script with the same option names and `bin/` subdirectories as nested subcommand groups. Authenticates with the PKCS12 WebID keystore; a created document's URL is the only thing on stdout, so commands compose in pipelines. Each release attaches an `ldh-<version>.tar.gz` of the launcher and jar. The http-tests suite builds its fixtures with it (260 invocations of 19 commands per CI run), which is also its end-to-end coverage. The `bin/` HTTP scripts are deprecated; the certificate and WebID tooling there is not
 
 - [ ]  Vocabulary editor modes
     - [ ]  OWL ontology editor
@@ -71,7 +84,7 @@ Here are the features we're planning for LinkedDataHub, in a decreasing priority
     -[ ] Make sure the UI is still functional with JavaScript disabled
 - [x]  Document versioning (possibly support for the [Memento protocol](https://mementoweb.org/guide/rfc/))
 
-    GitHub-backed: writes mirror each document into a repository as a sorted N-Triples commit authored with the agent's WebID. RFC 7089 conformance shipped in 5.9.2 — `?version=` mementos, `?timemap` (PROV-O description plus an `application/link-format` serialization), `?timegate` for `Accept-Datetime` negotiation, and the IANA-registered relation types. See [Graph Versioning Implementation Plan](Graph-Versioning-Implementation-Plan)
+    GitHub-backed: writes mirror each document into a repository as a sorted N-Triples commit authored with the agent's WebID. RFC 7089 conformance shipped in 5.10.0 — `?version=` mementos, `?timemap` (PROV-O description plus an `application/link-format` serialization), `?timegate` for `Accept-Datetime` negotiation, and the IANA-registered relation types. See [Graph Versioning Implementation Plan](Graph-Versioning-Implementation-Plan)
 
     - [x]  See a list of revisions
 
@@ -79,12 +92,14 @@ Here are the features we're planning for LinkedDataHub, in a decreasing priority
 
     - [x]  See changes between revisions
 
-        From/To selection renders the diff on the document page itself — added/removed/changed block borders, marked property values, stacked old/new XHTML content (5.9.2)
+        From/To selection renders the diff on the document page itself — added/removed/changed block borders, marked property values, stacked old/new XHTML content (5.10.0)
 
     - [x]  Restore a document to an earlier version
 
-        Per-row action in the history modal; the restore rolls forward as a new commit, so mementos stay immutable as RFC 7089 requires (5.9.2)
+        Per-row action in the history modal; the restore rolls forward as a new commit, so mementos stay immutable as RFC 7089 requires (5.10.0)
 - [ ]  Comments on documents? Social media style
-- [ ]  New design theme (for example using [Material design](https://material.io/))
+- [x]  New design theme (for example using [Material design](https://material.io/))
+
+    Landing in 6.0.0: Bootstrap 2.3.2 is gone and the design system is the product look — app shell, content blocks, action bar, breadcrumbs, mode lists, type badges, property lists, pager, modals and forms all render its class vocabulary, with `ldh-bridge.css` carrying the primitives LDH still emits. The `bs2:` template-mode namespace is retired along with it, which is what makes this a major version: an override written against Bootstrap 2 still compiles and still runs, but emits classes no stylesheet backs. See the [Bootstrap 2.3.2 retirement plan](<Bootstrap-2.3.2-retirement-plan-(rf‐design‐system)>)
 - [ ]  Mobile client app
 - [ ]  Refactor the stylesheets using [XSLT 3.0 packages](https://www.w3.org/TR/xslt-30/#packages)
