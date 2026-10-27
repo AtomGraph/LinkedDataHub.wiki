@@ -1,5 +1,8 @@
 Here are the features we're planning for LinkedDataHub, in a decreasing priority order. Feedback is welcome.
 - [x]  OpenID Connect-based login (with GitHub/Twitter/Google etc.)
+
+    Google and ORCID (6.1.0) are the supported providers
+
     - [x]  API-level support with [refresh tokens](https://auth0.com/docs/tokens/refresh-tokens)
 
         An expired ID token is refreshed server-side against the provider's token endpoint (`grant_type=refresh_token`) and the new token is set back on the cookie
@@ -68,20 +71,30 @@ Here are the features we're planning for LinkedDataHub, in a decreasing priority
 
     Shipped in 5.10.0 (#361) as a declarative mechanism: an application imports a package with a single `<app> ldh:import <package-uri>` triple in its dataspace settings, and the package's `ldt:ontology` joins the ontology imports closure while its `ac:stylesheet` is composed into the application stylesheet in memory at compile time. Nothing is copied into the webapp. See [LinkedDataHub Packages](LinkedDataHub-Packages)
 
-    - [ ]  Package integrity: `ldh:import` is a mutable reference re-resolved at compile time — pin content at import time (hash or vendored copy) so it cannot change after review
-    - [ ]  Contain package stylesheet execution: restrict URI schemes and result documents in the XSLT configuration, and URL-validate the transitive stylesheet fetches like the package URI already is
-    - [ ]  Apply package stylesheets client-side (the SEF is generated at build time without package imports, so package rendering rules are server-side only)
+    - [ ]  Package integrity: pin package content at import time with a hash, so it cannot change after review
+
+        Partly done in 6.0.0: an imported package's stylesheet is copied once under `PACKAGE_ROOT` and served from the instance's own origin, and its ontology is materialized under `admin/ontologies/`, so what a running instance compiles cannot change under it. A redeploy or a deleted ontology document still re-resolves the published package
+    - [ ]  Contain package stylesheet execution: restrict URI schemes and result documents in the XSLT configuration
+
+        Partly done in 6.3.0: package stylesheet URLs are validated, a refused one is left out instead of fetched, and every redirect hop of a package or import fetch passes the SSRF check
+    - [x]  Apply package stylesheets client-side
+
+        Shipped in 6.0.0: `sef-compiler` compiles a wrapper importing `client.xsl` and the imported packages, published under `/static/xsl/sef/<key>` and announced to the page with a `Link` header
     - [ ]  Resolve transitive `ldh:import` between packages (modeled but not composed)
     - [ ]  Make the package registry at `https://packages.linkeddatahub.com/` live (a bundled one-entry catalog stands in for it), with curation and eventually signing
 - [x]  Command line interface for the HTTP API
 
-    Shipped in 5.10.0 as `ldh` (`cli/`) — a picocli/Jena port of the `bin/` shell scripts, one command per script with the same option names and `bin/` subdirectories as nested subcommand groups. Authenticates with the PKCS12 WebID keystore; a created document's URL is the only thing on stdout, so commands compose in pipelines. Each release attaches an `ldh-<version>.tar.gz` of the launcher and jar. The http-tests suite builds its fixtures with it (260 invocations of 19 commands per CI run), which is also its end-to-end coverage. The `bin/` HTTP scripts are deprecated; the certificate and WebID tooling there is not
+    Shipped in 5.10.0 as `ldh` (`cli/`) — a picocli/Jena port of the `bin/` shell scripts, one command per script with the same option names, grouped by verb since 6.0.0 (`create`, `add`, `remove`, `import`, plus the `admin` scope and the `packages` family). Authenticates with the agent's WebID credential as a PKCS12 keystore or a PEM file; a created document's URL is the only thing on stdout, so commands compose in pipelines. Each release attaches an `ldh-<version>.tar.gz` of the launcher and jar. The http-tests suite builds its fixtures with it (260 invocations of 19 commands per CI run), which is also its end-to-end coverage. 6.0.0 added `ldh push` and the Memento options of `ldh get` (`--timemap`, `--version`, `--timegate`). The `bin/` HTTP scripts were removed in 6.2.3 (#457); the certificate and WebID tooling stays in `bin/`
 
 - [ ]  Vocabulary editor modes
     - [ ]  OWL ontology editor
-    - [ ]  SKOS taxonomy editor
+    - [x]  SKOS taxonomy editor
+
+        Shipped in 6.0.0 as the taxonomy editor package (`https://packages.linkeddatahub.com/editor/taxonomy/#this`): a concept tree in the content column, rooted at the scheme and opened down to the concept being read, with SKOS views, an orphan-concepts view and a missing-`inScheme` constraint
 - [ ]  Graceful degradation
-    -[ ] Make sure the UI is still functional with JavaScript disabled
+    - [ ]  Make sure the UI is still functional with JavaScript disabled
+
+        In progress since 6.0.0: the shell carries its landmark roles, the address bar is a `role=search` form that works without client-side rendering, and constructor forms (sign-up) render on a direct page load
 - [x]  Document versioning (possibly support for the [Memento protocol](https://mementoweb.org/guide/rfc/))
 
     GitHub-backed: writes mirror each document into a repository as a sorted N-Triples commit authored with the agent's WebID. RFC 7089 conformance shipped in 5.10.0 — `?version=` mementos, `?timemap` (PROV-O description plus an `application/link-format` serialization), `?timegate` for `Accept-Datetime` negotiation, and the IANA-registered relation types. See [Graph Versioning Implementation Plan](Graph-Versioning-Implementation-Plan)
@@ -100,7 +113,7 @@ Here are the features we're planning for LinkedDataHub, in a decreasing priority
 - [ ]  Comments on documents? Social media style
 - [x]  New design theme (for example using [Material design](https://material.io/))
 
-    Landing in 6.0.0: Bootstrap 2.3.2 is gone and the design system is the product look — app shell, content blocks, action bar, breadcrumbs, mode lists, type badges, property lists, pager, modals and forms all render its class vocabulary, with `ldh.css` the one app layer LDH loads over the vendored design kits. The `bs2:` template-mode namespace is retired along with it, which is what makes this a major version: an override written against Bootstrap 2 still compiles and still runs, but emits classes no stylesheet backs. See the [Bootstrap 2.3.2 retirement plan](<Bootstrap-2.3.2-retirement-plan-(rf‐design‐system)>)
+    Shipped in 6.0.0: Bootstrap 2.3.2 is gone and the design system is the product look — app shell, content blocks, action bar, breadcrumbs, mode lists, type badges, property lists, pager, modals and forms all render its class vocabulary, with `ldh.css` the one app layer LDH loads over the vendored design kits. The `bs2:` template-mode namespace is retired along with it, which is what makes this a major version: an override of a `bs2:` mode still compiles and never fires, and the Bootstrap classes are backed by no stylesheet
 - [ ]  Mobile client app
 - [ ]  Refactor the stylesheets using [XSLT 3.0 packages](https://www.w3.org/TR/xslt-30/#packages)
 - [ ]  Migrate the browser's SPARQL parser and generator from the deprecated SPARQL.js 2.x to Traqula. See [Traqula migration plan](Traqula-migration)
