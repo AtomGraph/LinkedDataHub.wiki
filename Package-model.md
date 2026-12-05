@@ -1,5 +1,7 @@
 Status: design, 2026-12-05. Describes the package contract of PRs #542, #527 and #547 and derives it from the semantics of the languages a package is written in. §9 says what is built and checked; §10 what is left open.
 
+Provenance: §2–§8 were written after reading those PRs, so they are a rational reconstruction of the contract and no independent test of it. §12 reports a second derivation made without sight of the PRs, the code or this page, and where it differs. Where the two disagree, §12 is the better evidence of what the semantics force.
+
 ## 1. Purpose
 
 A package is an RDF ontology and an XSLT stylesheet that a dataspace imports with one triple, `<app> ldh:import <package>`. Packages are written by different authors, published at URIs, and imported in any combination. This page answers one question: which rules must a package keep so that any set of them composes into a working application, and can those rules be derived instead of chosen?
@@ -175,3 +177,22 @@ For this to speak for the stylesheet too, one more rule joins the two halves of 
 **The suggestion is an affordance.** It appears to a reader who may write `/settings`, for packages not yet imported, and it names the package and what it adds. Following it writes the same `ldh:import` triple `ldh packages add` writes. The suggestion imports nothing by itself: §7's act of trust stays a decision.
 
 **Which packages.** The registries a deployment lists. A match in a registry the deployment does not name is not offered.
+
+## 12. A second derivation, made blind
+
+The derivation above was written with the PRs in view. A second one was made from the problem statement and the specifications alone: what a package must do, the federation and trust requirements, the client processor's lack of `xsl:use-package`, and a plan language with snapshot semantics offered as an optional component. It was asked to separate what is forced from what is chosen.
+
+**Reached independently.** The tiers by import precedence (open fallbacks below the packages, sealed platform above), with the argument that priority cannot substitute. Declarations whitelisted to rules in published modes and names in the package's own namespace. Purity, with the same list of excluded instructions and functions. Rendering by the viewing dataspace's packages only. Exclusive replacement only where the key is single-valued (a property, a datatype), and type-keyed extension as a contribution per `rdf:type` arc. Operations as declarative plans run by the platform after the reader has seen the pending update list. Each of these is in the PRs.
+
+**Where it differs from §4.**
+
+- **Ownership is a claim, and a choice.** The blind derivation has each package claim a set of terms, granted by the owner who imports it, exclusive within the dataspace, and binding on both halves: every rule matches by a claimed term and every ontology statement has a claimed subject. §4 splits this in two (C3 for the stylesheet, C5 by who defines a term). Under claims, a package for a vocabulary it did not write may narrow that vocabulary in the dataspaces that import it, as long as no other imported package claims the same term. `as:inReplyTo rdfs:range as:Note` (§9) is a breach under C5 and legitimate under claims. Which ownership function to use is not forced by the semantics.
+- **"Any subset" does not hold.** Two packages claiming one term are incompatible. That must be detected when the second is imported; what follows (refuse, or let the owner rank them) is a choice. The PRs import packages in the order of their URIs, which is deterministic and lets one package beat another.
+- **Inert output needs a boundary, not a scan.** It places a sanitiser on what each open mode returns, since computed names and nodes carried from the data defeat any reading of the stylesheet. The `markup` rule of §9 is the static half only.
+- **Resource-level modes do not replace.** It derives that the walk over document, resource, property and value is the platform's, and that a rule keyed on a type contributes. `ldh:TreeNode` and `ac:PropertyEditor` replace at the resource level.
+- **Reads leak before consent.** A plan's reads run with the reader's authority during the dry run, so a read whose target depends on the data can carry it to another origin before anything is confirmed. It asks for a declared allowlist of origins a plan may read.
+- **Reads of the ontology must be local to a term.** SPARQL is not monotone, so a platform query that assumes one value (one range, one constructor) changes its answer when a second package adds another, even when every package keeps to its own terms.
+
+**Raised there and absent here.** `xsl:message terminate="yes"` lets a pure rule abort the page. A dynamic error in one package's rule should be contained to its slot (`xsl:try`). The composed stylesheet should be compiled for both processors when a package is imported. Composing packages by `xsl:include` at one precedence, with `on-multiple-match="fail"`, would have XSLT itself report two packages matching one node. Versioning and integrity of a published package are undetermined in both.
+
+**Not reached there.** Modes that return data for the platform to act on (the tree relations of `ldh:TreeChildrenLoad`), and finding a plan's own terms in the ontology. These are design choices of the PRs that the semantics permit and do not require.
