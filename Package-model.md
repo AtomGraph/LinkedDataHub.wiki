@@ -143,7 +143,7 @@ The two packages there are, the taxonomy editor and messaging, keep every styles
 - **Enforcement.** A breaching stylesheet is still composed and a breaching ontology still imported. Refusing (`422` on `ldh:import`) is the next step.
 - **Resource-level replacing modes.** `ldh:TreeNode` and `ac:PropertyEditor` are applied to resources and replace. By Corollary 3 no check on patterns closes them: two packages can claim one resource by different classes. The `claims` rule covers the same term claimed twice.
 - **Markup carried by the data.** `markup` reads what the stylesheet writes. Nodes of the data returned by `xsl:sequence`, and a URL whose scheme comes from the data, are not seen. An XML literal must be rendered through `ldh:XHTMLContent`.
-- **Views dispatch through `rdfs:domain` and `rdfs:range`.** A view attached to a foreign property is shown on the classes that property's own vocabulary gives it. When that vocabulary is looser than the package needs, the package narrows it, which makes it a claim on the property (§12): legitimate for one package, a conflict for two. A class-level attachment for views would need no claim; whether the lookup should offer one is undecided.
+- **Views dispatch through `rdfs:domain` and `rdfs:range`.** A view attached to a foreign property is shown on the classes that property's own vocabulary gives it. When that vocabulary is looser than the package needs, the package narrows it, which makes it a claim on the property (§12): legitimate for one package, a conflict for two. A class-level attachment for views needs no claim, and is proposed to replace this one: see [Views](Views).
 - **Constraints.** A `spin:constraint` attached to a foreign class is an attachment, and it is the one attachment that takes away: data another package could write before is refused after.
 - **The effect model is not in Web-Algebra's specification** (§6). The dry run, the snapshot and the preconditions belong to one executor.
 - **The confirmed write set is the applied one.** The reader confirms `W₁ = eval(p, σ₁)`. Applying submits the plan again, and the executor evaluates it on a new snapshot: `W₂ = eval(p, σ₂)`. Nothing compares `W₂` with `W₁` or applies the policy to `W₂`. The two differ whenever the plan mints a name or reads the time: messaging's Send and Reply plans do both, so the document the reader confirms is never the document created. Comparing the two sets cannot close this for such plans. Applying the retained dry run does: the executor keeps `W₁` with its preconditions from `σ₁` and applies exactly that, so a document changed since the reader looked refuses the write.
@@ -172,6 +172,8 @@ WHERE {
 ```
 
 For this to speak for the stylesheet too, one more rule joins the two halves of a package: **every term the stylesheet claims is a term the ontology mentions.** Both sides are derived already (`PackageContract.claims`, the ontology's statements), so the rule is a set inclusion.
+
+With [Views](Views) as proposed, a view names its classes itself, so the index also has to follow `?view ldh:appliesTo ?type`, where the class is the object and not the subject.
 
 **Matching happens in the dataspace.** The registry publishes the index with its catalog, a public and cacheable document. The dataspace reads it through its proxy, as `ldh packages list` reads the catalog, and matches against the open document locally. The alternative, asking the registry which packages suit these types, would send the vocabulary of private data to a third party on every page.
 

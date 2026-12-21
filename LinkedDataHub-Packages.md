@@ -71,6 +71,8 @@ skos:narrower ldh:view :NarrowerConcepts .
     spin:query :SelectNarrowerConcepts .
 ```
 
+A proposal replaces this with views attached to classes: see [Views](Views).
+
 ### Stylesheet (`layout.xsl`)
 
 The package stylesheet imports the system layout through the static `$ldh:base` parameter (which the platform sets on the XSLT compiler) and overrides system template modes:
