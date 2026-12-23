@@ -1,4 +1,4 @@
-Status: proposal, 2026-12-21. Not built. The work is tracked in [#652](https://github.com/AtomGraph/LinkedDataHub/issues/652). Until it is released, ontologies attach views to properties as described in [LinkedDataHub Packages](LinkedDataHub-Packages).
+Status: built in LinkedDataHub 6.8.0 ([#652](https://github.com/AtomGraph/LinkedDataHub/issues/652)). Earlier versions attach views to properties with `ldh:view` and `ldh:inverseView`, which 6.8.0 removes: see [Moving an ontology](#moving-an-ontology).
 
 ## What a view is
 
@@ -74,7 +74,7 @@ An order reaches its shipper through a delivery. One new resource and one triple
 
 ## Why classes and not properties
 
-Views began as another way to draw a property with many values: in place of a long row of values, a table. Attaching the view to the property was right for that. An ontology does it with `ldh:view` for the property's subjects and `ldh:inverseView` for its objects, and the platform finds the pages through the property's `rdfs:domain` and `rdfs:range`.
+Views began as another way to draw a property with many values: in place of a long row of values, a table. Attaching the view to the property was right for that. Before 6.8.0 an ontology did it with `ldh:view` for the property's subjects and `ldh:inverseView` for its objects, and the platform found the pages through the property's `rdfs:domain` and `rdfs:range`.
 
 Views have since become more general than one property, and the page is a matter of the class. Reaching the class through a property has costs:
 

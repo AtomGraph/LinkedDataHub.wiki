@@ -1,4 +1,4 @@
-Packages add vocabulary support to an application: an RDF ontology (constructors, constraints, property views) and an XSLT stylesheet (custom rendering templates) that a dataspace imports as a unit.
+Packages add vocabulary support to an application: an RDF ontology (constructors, constraints, views) and an XSLT stylesheet (custom rendering templates) that a dataspace imports as a unit.
 
 > **Version:** Packages were introduced experimentally in 5.2 as a file-installation mechanism. Since **5.10.0** they are fully declarative: importing a package is a single `<app> ldh:import <package-uri>` triple, nothing is copied into the webapp, and no restart is required. The 5.2-era `packages/install`/`packages/uninstall` endpoints, `bin/admin/packages/` scripts and master-stylesheet file rewriting were removed in 5.10.0. Packages installed with earlier releases were webapp-file mutations and do not carry over — re-declare them with `ldh:import`.
 
@@ -8,7 +8,7 @@ A package is a directory of two files, published as Linked Data:
 
 ```
 packages/<package-name>/
-├── ns.ttl         # ontology: constructors, constraints, property views
+├── ns.ttl         # ontology: constructors, constraints, views
 └── layout.xsl     # XSLT stylesheet with custom templates
 ```
 
@@ -61,17 +61,16 @@ skos:Concept spin:constructor :ConceptConstructor ;
     spin:constraint :MissingPrefLabel .
 ```
 
-**Property views** — SPARQL-based views attached to properties, rendered as result blocks on resources that use them. `ldh:view` covers forward relationships (the resource has the property), `ldh:inverseView` inverse ones (other resources point at this resource via the property):
+**Views** — SPARQL-based views attached to classes, rendered as result blocks on the page of every instance of the class and of its subclasses. `ldh:appliesTo` on the view names the class, and `$about` in its query stands for the instance:
 
 ```turtle
-skos:narrower ldh:view :NarrowerConcepts .
-
 :NarrowerConcepts a ldh:View ;
     dct:title "Narrower concepts" ;
-    spin:query :SelectNarrowerConcepts .
+    spin:query :SelectNarrowerConcepts ;
+    ldh:appliesTo skos:Concept .
 ```
 
-A proposal replaces this with views attached to classes: see [Views](Views).
+See [Views](Views) for what the query decides and for moving an ontology written before 6.8.0, which attached views to properties with `ldh:view` and `ldh:inverseView`.
 
 ### Stylesheet (`layout.xsl`)
 
@@ -141,7 +140,7 @@ The package catalog is data at the registry URI `https://packages.linkeddatahub.
 
 ## Creating a package
 
-1. Write the ontology (`ns.ttl`): `owl:imports` of the vocabulary, SPIN constructors/constraints, `ldh:view`/`ldh:inverseView` property views
+1. Write the ontology (`ns.ttl`): `owl:imports` of the vocabulary, SPIN constructors/constraints, views with `ldh:appliesTo`
 2. Write the stylesheet (`layout.xsl`): import the system layout via `$ldh:base`, override system modes (`ac:*`, `ldh:*`, `xhtml:*`)
 3. Publish the package description with `rdf:type lapp:Package`, `ldt:ontology` and `ac:stylesheet`, at a URI the target instances can dereference
 4. Import it with `ldh packages add --package <uri>` (or the settings modal)
@@ -164,4 +163,4 @@ Open work, roughly in priority order:
 - `ldh:import` (`https://w3id.org/atomgraph/linkeddatahub#`) — application (or package) imports a package
 - `ldt:ontology` — package ontology URI (reused from LDT)
 - `ac:stylesheet` — package stylesheet URL (reused from AtomGraph Client)
-- `ldh:view` / `ldh:inverseView` — property views
+- `ldh:appliesTo` — the class a view or chart is shown on (since 6.8.0; replaces `ldh:view` / `ldh:inverseView`)
