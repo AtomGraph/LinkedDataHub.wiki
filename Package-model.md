@@ -136,7 +136,7 @@ Open modes today:
 | `ldh:ContentColumn` | the document | collecting |
 | `ldh:DrawerSections` | the drawer | collecting |
 
-The two packages there are, the taxonomy editor and messaging, keep every stylesheet rule and claim no common term. Messaging's ontology makes the one claim found, `as:inReplyTo rdfs:range as:Note`, which shows its Replies view on notes; the taxonomy package claims nothing.
+The two packages there are, the taxonomy editor and messaging, keep every stylesheet rule and claim no common term. Messaging's ontology made the one claim found, `as:inReplyTo rdfs:range as:Note`, which placed its Replies view on notes before 6.8.0. With `:Replies ldh:appliesTo as:Note` ([#657](https://github.com/AtomGraph/LinkedDataHub/pull/657)) the claim goes, and neither package claims anything.
 
 ## 10. What is not claimed
 
