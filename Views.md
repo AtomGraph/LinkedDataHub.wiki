@@ -15,7 +15,7 @@ A view names the classes it applies to:
     dct:title "Products supplied by this supplier" ;
     spin:query :SelectProductsFromSupplier ;
     ac:mode ac:TableMode ;
-    ldh:appliesTo schema:Corporation .
+    ldh:appliesTo :Supplier .
 ```
 
 ```sparql
@@ -23,7 +23,7 @@ SELECT DISTINCT ?product
 WHERE { GRAPH ?graph { ?product a schema:Product ; schema:provider $about } }
 ```
 
-The page of every `schema:Corporation` shows the products that company supplies.
+The page of every `:Supplier` shows the products that supplier supplies.
 
 - Several `ldh:appliesTo` mean any of the classes. A resource that has more than one of them gets the view once.
 - A view for a class is a view for its subclasses.
@@ -62,7 +62,7 @@ The last row of the table is this case:
     dct:title "Orders shipped by this shipper" ;
     spin:query :SelectOrdersShippedByShipper ;
     ac:mode ac:TableMode ;
-    ldh:appliesTo schema:Corporation .
+    ldh:appliesTo :Shipper .
 ```
 
 ```sparql
@@ -91,11 +91,11 @@ The change replaces the property form; both are never in force together. For eac
 
 ```turtle
 # before
-schema:customer rdfs:range schema:Corporation ;
+schema:customer rdfs:range :Customer ;
     ldh:inverseView :OrdersFromCustomer .
 
 # after
-:OrdersFromCustomer ldh:appliesTo schema:Corporation .
+:OrdersFromCustomer ldh:appliesTo :Customer .
 ```
 
 The query stays as it is. Where Create is wanted, check that the query gives the listed variable its class.
